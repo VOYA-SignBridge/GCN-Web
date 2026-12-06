@@ -1,0 +1,21 @@
+{
+  "preset": "alphabet_disjoint_hd_gcn",
+  "architecture": "hd_gcn",
+  "scope": "alphabet",
+  "split_mode": "signer-disjoint",
+  "split_seed": 42,
+  "normalization_version": "hands126_v1",
+  "input_shape": [
+    1,
+    60,
+    126
+  ],
+  "input_dtype": "float32",
+  "output": "logits; apply softmax for display confidence",
+  "best_epoch": 36,
+  "test_accuracy": 0.8466666666666667,
+  "test_macro_f1_supported": 0.8345239820155018,
+  "training_device": "GPU",
+  "tflite_sha256": "52ca3435ea4bdce8f73d93a92986e8eb3cbf5816f8b6f5f101d13c6bff36c342",
+  "tflite_max_abs_logit_error": 5.7220458984375e-06
+}
