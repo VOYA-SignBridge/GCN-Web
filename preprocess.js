@@ -1,3 +1,35 @@
+// ViSign extraction maps native landmarks to this canvas before normalization.
+// VOYA's 16:9 camera capture uses the same coordinates without any change.
+const TRAINING_WIDTH = 1280;
+const TRAINING_HEIGHT = 720;
+
+export function encodeCameraFrame(assigned, width, height) {
+  if (!(width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height))) {
+    throw new Error("Kích thước camera không hợp lệ.");
+  }
+  const scale = Math.min(TRAINING_WIDTH / width, TRAINING_HEIGHT / height);
+  const newWidth = Math.min(TRAINING_WIDTH, Math.max(1, Math.round(width * scale)));
+  const newHeight = Math.min(TRAINING_HEIGHT, Math.max(1, Math.round(height * scale)));
+  const xScale = newWidth / TRAINING_WIDTH;
+  const yScale = newHeight / TRAINING_HEIGHT;
+  const xOffset = Math.floor((TRAINING_WIDTH - newWidth) / 2) / TRAINING_WIDTH;
+  const yOffset = Math.floor((TRAINING_HEIGHT - newHeight) / 2) / TRAINING_HEIGHT;
+  const vector = new Float32Array(126);
+  for (const [side, offset] of [["left", 0], ["right", 63]]) {
+    const points = assigned[side];
+    if (!points) continue;
+    for (let index = 0; index < 21; index++) {
+      const point = points[index];
+      const base = offset + index * 3;
+      vector[base] = Number.isFinite(point.x) ? point.x * xScale + xOffset : 0;
+      vector[base + 1] = Number.isFinite(point.y) ? point.y * yScale + yOffset : 0;
+      // Keep z unchanged, as in the ViSign extractor and VOYA's raw MediaPipe features.
+      vector[base + 2] = Number.isFinite(point.z) ? point.z : 0;
+    }
+  }
+  return Array.from(vector);
+}
+
 // Mirrors VOYA's hands126_v1 normalization on 60 raw MediaPipe frames.
 export function normalizeFrames(rawFrames) {
   if (!Array.isArray(rawFrames) || rawFrames.length !== 60) {

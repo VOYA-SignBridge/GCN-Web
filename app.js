@@ -1,7 +1,7 @@
 "use strict";
 
 import { loadLiteRt, loadAndCompile, Tensor } from "@litertjs/core";
-import { normalizeFrames } from "./preprocess.js";
+import { encodeCameraFrame, normalizeFrames } from "./preprocess.js";
 
 const publicUrl = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, "")}`;
 const FRAME_COUNT = 60;
@@ -356,34 +356,6 @@ function assignHands(results) {
   return assigned;
 }
 
-function encodeFrame(assigned) {
-  const vector = new Float32Array(126);
-  // ViSign extraction detects on the native frame, then maps x/y to a 16:9
-  // letterboxed canvas. VOYA alphabet features use their stored camera scale.
-  const wordModel = acceptsTwoHands();
-  const width = video.videoWidth || CAMERA_IDEAL_WIDTH;
-  const height = video.videoHeight || CAMERA_IDEAL_HEIGHT;
-  const scale = Math.min(1280 / width, 720 / height);
-  const newWidth = Math.min(1280, Math.max(1, Math.round(width * scale)));
-  const newHeight = Math.min(720, Math.max(1, Math.round(height * scale)));
-  const xScale = newWidth / 1280;
-  const yScale = newHeight / 720;
-  const xOffset = Math.floor((1280 - newWidth) / 2) / 1280;
-  const yOffset = Math.floor((720 - newHeight) / 2) / 720;
-  for (const [side, offset] of [["left", 0], ["right", 63]]) {
-    const points = assigned[side];
-    if (!points) continue;
-    for (let index = 0; index < 21; index++) {
-      const point = points[index];
-      const base = offset + index * 3;
-      vector[base] = Number.isFinite(point.x) ? (wordModel ? point.x * xScale + xOffset : point.x) : 0;
-      vector[base + 1] = Number.isFinite(point.y) ? (wordModel ? point.y * yScale + yOffset : point.y) : 0;
-      vector[base + 2] = Number.isFinite(point.z) ? point.z : 0;
-    }
-  }
-  return Array.from(vector);
-}
-
 function drawHand(points, color) {
   if (!points) return;
   context.strokeStyle = color;
@@ -511,6 +483,7 @@ async function requestPrediction() {
 
 function onResults(results) {
   if (!running) return;
+  syncCameraGeometry();
   context.clearRect(0, 0, canvas.width, canvas.height);
   const assigned = assignHands(results);
   const detected = (results.multiHandLandmarks || []).filter((points) => points?.length === 21);
@@ -574,7 +547,8 @@ function onResults(results) {
   } else {
     activeHand = null;
   }
-  const encoded = encodeFrame(assigned);
+  const encoded = encodeCameraFrame(assigned, video.videoWidth || CAMERA_IDEAL_WIDTH,
+    video.videoHeight || CAMERA_IDEAL_HEIGHT);
   frames.push(encoded);
   if (selectedScope() === "visign") frames.push(encoded.slice());
   if (frames.length > FRAME_COUNT) frames.splice(0, frames.length - FRAME_COUNT);
@@ -608,6 +582,25 @@ async function cameraLoop(timestamp) {
   }
 }
 
+function syncCameraGeometry() {
+  if (!stream) return;
+  const settings = stream.getVideoTracks()[0]?.getSettings();
+  const width = video.videoWidth || settings?.width || CAMERA_IDEAL_WIDTH;
+  const height = video.videoHeight || settings?.height || CAMERA_IDEAL_HEIGHT;
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+    if (running) {
+      generation++;
+      resetWindow();
+    }
+  }
+  el("cameraResolution").textContent = `${width} × ${height}`;
+  video.parentElement.style.aspectRatio = `${width} / ${height}`;
+}
+
+video.addEventListener("resize", syncCameraGeometry);
+
 async function startCamera() {
   clearError();
   if (typeof window.Hands !== "function") {
@@ -628,11 +621,7 @@ async function startCamera() {
     });
     video.srcObject = stream;
     await video.play();
-    const cameraSettings = stream.getVideoTracks()[0]?.getSettings();
-    canvas.width = video.videoWidth || cameraSettings?.width || CAMERA_IDEAL_WIDTH;
-    canvas.height = video.videoHeight || cameraSettings?.height || CAMERA_IDEAL_HEIGHT;
-    el("cameraResolution").textContent = `${canvas.width} × ${canvas.height}`;
-    video.parentElement.style.aspectRatio = `${canvas.width} / ${canvas.height}`;
+    syncCameraGeometry();
     setStatus("Đang khởi tạo MediaPipe...");
     hands = new window.Hands({ locateFile: (file) => publicUrl(`vendor/${file}`) });
     hands.setOptions({ maxNumHands: 2, modelComplexity: 1, refineLandmarks: true,

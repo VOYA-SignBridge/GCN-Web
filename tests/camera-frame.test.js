@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { encodeCameraFrame, normalizeFrames } from "../preprocess.js";
+
+function close(actual, expected) {
+  assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} != ${expected}`);
+}
+
+function handInPixels(width, height) {
+  const points = Array.from({ length: 21 }, () => ({ x: 100 / width, y: 100 / height, z: 0 }));
+  points[5] = { x: 150 / width, y: 100 / height, z: 0.02 };
+  points[17] = { x: 100 / width, y: 150 / height, z: 0.02 };
+  return { left: points };
+}
+
+test("16:9 camera landmarks keep their original coordinates", () => {
+  const hand = handInPixels(1280, 720);
+  const encoded = encodeCameraFrame(hand, 1280, 720);
+  close(encoded[0], hand.left[0].x);
+  close(encoded[1], hand.left[0].y);
+  close(encoded[5 * 3 + 2], 0.02);
+  assert.ok(encoded.slice(63).every((value) => value === 0));
+});
+
+test("portrait and 4:3 cameras preserve hand shape after 16:9 mapping", () => {
+  function normalized(width, height) {
+    const frame = encodeCameraFrame(handInPixels(width, height), width, height);
+    return normalizeFrames(Array.from({ length: 60 }, () => frame));
+  }
+  const reference = normalized(1280, 720);
+  for (const [width, height] of [[720, 1280], [640, 480]]) {
+    const actual = normalized(width, height);
+    for (const index of [5 * 3, 5 * 3 + 1, 17 * 3, 17 * 3 + 1]) {
+      close(actual[index], reference[index]);
+    }
+  }
+});
