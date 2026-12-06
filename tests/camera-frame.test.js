@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { cameraFrameTransform, encodeCameraFrame, normalizeFrames } from "../preprocess.js";
+import { cameraCoverCrop, cameraFrameTransform, encodeCameraFrame, normalizeFrames } from "../preprocess.js";
 
 function close(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} != ${expected}`);
@@ -34,6 +34,20 @@ test("portrait hand landmarks align with the 16:9 camera view", () => {
   close(encoded[2], point.z);
   close(transform.xScale, 405 / 1280);
   close(transform.xOffset, 437 / 1280);
+});
+
+test("portrait camera crops to a centered horizontal 16:9 image", () => {
+  const crop = cameraCoverCrop(720, 1280, 960, 540);
+  close(crop.x, 0);
+  close(crop.y, 437.5);
+  close(crop.width, 720);
+  close(crop.height, 405);
+  close(crop.width / crop.height, 16 / 9);
+});
+
+test("landscape camera keeps its full 16:9 image", () => {
+  assert.deepEqual(cameraCoverCrop(1280, 720, 960, 540),
+    { x: 0, y: 0, width: 1280, height: 720 });
 });
 
 test("portrait and 4:3 cameras preserve hand shape after 16:9 mapping", () => {

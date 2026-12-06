@@ -3,6 +3,20 @@
 const TRAINING_WIDTH = 1280;
 const TRAINING_HEIGHT = 720;
 
+export function cameraCoverCrop(width, height, targetWidth, targetHeight) {
+  if (![width, height, targetWidth, targetHeight].every((value) => Number.isFinite(value) && value > 0)) {
+    throw new Error("Kích thước camera không hợp lệ.");
+  }
+  const sourceAspect = width / height;
+  const targetAspect = targetWidth / targetHeight;
+  if (sourceAspect > targetAspect) {
+    const cropWidth = height * targetAspect;
+    return { x: (width - cropWidth) / 2, y: 0, width: cropWidth, height };
+  }
+  const cropHeight = width / targetAspect;
+  return { x: 0, y: (height - cropHeight) / 2, width, height: cropHeight };
+}
+
 export function cameraFrameTransform(width, height) {
   if (!(width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height))) {
     throw new Error("Kích thước camera không hợp lệ.");

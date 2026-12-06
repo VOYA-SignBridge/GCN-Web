@@ -1,7 +1,7 @@
 "use strict";
 
 import { loadLiteRt, loadAndCompile, Tensor } from "@litertjs/core";
-import { cameraFrameTransform, encodeCameraFrame, normalizeFrames } from "./preprocess.js";
+import { cameraCoverCrop, encodeCameraFrame, normalizeFrames } from "./preprocess.js";
 
 const publicUrl = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, "")}`;
 const FRAME_COUNT = 60;
@@ -31,6 +31,10 @@ const el = (id) => document.getElementById(id);
 const video = el("camera");
 const canvas = el("skeleton");
 const context = canvas.getContext("2d");
+const cameraFrame = document.createElement("canvas");
+cameraFrame.width = CAMERA_IDEAL_WIDTH;
+cameraFrame.height = CAMERA_IDEAL_HEIGHT;
+const cameraFrameContext = cameraFrame.getContext("2d");
 const runSelect = el("runSelect");
 const modelSelect = el("modelSelect");
 const cameraButton = el("cameraButton");
@@ -360,7 +364,6 @@ function assignHands(results) {
 
 function drawHand(points, color) {
   if (!points) return;
-  const { xScale, yScale, xOffset, yOffset } = cameraFrameTransform(sourceWidth, sourceHeight);
   context.strokeStyle = color;
   context.lineWidth = Math.max(2, canvas.width / 220);
   context.lineCap = "round";
@@ -368,8 +371,8 @@ function drawHand(points, color) {
     context.beginPath();
     chain.forEach((index, position) => {
       const point = points[index];
-      const x = (point.x * xScale + xOffset) * canvas.width;
-      const y = (point.y * yScale + yOffset) * canvas.height;
+      const x = point.x * canvas.width;
+      const y = point.y * canvas.height;
       if (position === 0) context.moveTo(x, y);
       else context.lineTo(x, y);
     });
@@ -377,8 +380,8 @@ function drawHand(points, color) {
   }
   for (const point of points) {
     context.beginPath();
-    context.arc((point.x * xScale + xOffset) * canvas.width,
-      (point.y * yScale + yOffset) * canvas.height, Math.max(3, canvas.width / 150), 0, Math.PI * 2);
+    context.arc(point.x * canvas.width, point.y * canvas.height,
+      Math.max(3, canvas.width / 150), 0, Math.PI * 2);
     context.fillStyle = "#e9fff9";
     context.fill();
     context.strokeStyle = color;
@@ -551,7 +554,7 @@ function onResults(results) {
   } else {
     activeHand = null;
   }
-  const encoded = encodeCameraFrame(assigned, sourceWidth, sourceHeight);
+  const encoded = encodeCameraFrame(assigned, CAMERA_IDEAL_WIDTH, CAMERA_IDEAL_HEIGHT);
   frames.push(encoded);
   if (selectedScope() === "visign") frames.push(encoded.slice());
   if (frames.length > FRAME_COUNT) frames.splice(0, frames.length - FRAME_COUNT);
@@ -576,7 +579,13 @@ async function cameraLoop(timestamp) {
   lastFrameAt = timestamp;
   sending = true;
   try {
-    await hands.send({ image: video });
+    syncCameraGeometry();
+    // Match the visible cover crop so MediaPipe and the skeleton share one 16:9 view.
+    const crop = cameraCoverCrop(sourceWidth, sourceHeight,
+      CAMERA_IDEAL_WIDTH, CAMERA_IDEAL_HEIGHT);
+    cameraFrameContext.drawImage(video, crop.x, crop.y, crop.width, crop.height,
+      0, 0, CAMERA_IDEAL_WIDTH, CAMERA_IDEAL_HEIGHT);
+    await hands.send({ image: cameraFrame });
   } catch (error) {
     showError(`MediaPipe không xử lý được camera: ${error.message || error}`);
     await stopCamera();
