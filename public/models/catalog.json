@@ -1,0 +1,168 @@
+{
+  "runs": [
+    {
+      "id": "tflite_20261205T221930Z_visign_voya_handgcn",
+      "title": "20261205T221930Z_visign_voya_handgcn",
+      "scope": "visign"
+    },
+    {
+      "id": "tflite_20261205T220218Z_alphabet_disjoint_ctr_gcn",
+      "title": "20261205T220218Z_alphabet_disjoint_ctr_gcn",
+      "scope": "alphabet"
+    },
+    {
+      "id": "tflite_20261205T211413Z_alphabet_disjoint_hd_gcn",
+      "title": "20261205T211413Z_alphabet_disjoint_hd_gcn",
+      "scope": "alphabet"
+    },
+    {
+      "id": "tflite_20261205T210936Z_alphabet_disjoint_voya_handgcn",
+      "title": "20261205T210936Z_alphabet_disjoint_voya_handgcn",
+      "scope": "alphabet"
+    },
+    {
+      "id": "tflite_20261205T204521Z_alphabet_mixed_ctr_gcn",
+      "title": "20261205T204521Z_alphabet_mixed_ctr_gcn",
+      "scope": "alphabet"
+    },
+    {
+      "id": "tflite_20261205T194124Z_alphabet_mixed_hd_gcn",
+      "title": "20261205T194124Z_alphabet_mixed_hd_gcn",
+      "scope": "alphabet"
+    },
+    {
+      "id": "tflite_20261205T174655Z_suite",
+      "title": "20261205T174655Z_suite",
+      "scope": "alphabet"
+    }
+  ],
+  "models": [
+    {
+      "id": "tflite_20261205T221930Z_visign_voya_handgcn",
+      "run_id": "tflite_20261205T221930Z_visign_voya_handgcn",
+      "title": "voya_handgcn",
+      "scope": "visign",
+      "split_mode": "sample",
+      "classes": 99,
+      "feature_mode": "xyz",
+      "best_epoch": 63,
+      "test_accuracy": 0.6902654867256637,
+      "test_macro_f1_supported": 0.5462081128747795,
+      "sha256": "effff582bacb927336c514f8c7b1ebf738f6f6683a427a3669103b2e3a2e9a37",
+      "val_classes_with_support": 99,
+      "test_classes_with_support": 99,
+      "model_url": "/models/tflite_20261205T221930Z_visign_voya_handgcn/model.tflite",
+      "labels_url": "/models/tflite_20261205T221930Z_visign_voya_handgcn/labels.json",
+      "info_url": "/models/tflite_20261205T221930Z_visign_voya_handgcn/model_info.json"
+    },
+    {
+      "id": "tflite_20261205T220218Z_alphabet_disjoint_ctr_gcn",
+      "run_id": "tflite_20261205T220218Z_alphabet_disjoint_ctr_gcn",
+      "title": "ctr_gcn",
+      "scope": "alphabet",
+      "split_mode": "signer-disjoint",
+      "classes": 30,
+      "feature_mode": "xyz",
+      "best_epoch": 31,
+      "test_accuracy": 0.79,
+      "test_macro_f1_supported": 0.7649104620836124,
+      "sha256": "7ac596369d95b9d98952ee4dbc8ba1aac0705074cc66f51f7810d452bdcbbc79",
+      "val_classes_with_support": 29,
+      "test_classes_with_support": 30,
+      "model_url": "/models/tflite_20261205T220218Z_alphabet_disjoint_ctr_gcn/model.tflite",
+      "labels_url": "/models/tflite_20261205T220218Z_alphabet_disjoint_ctr_gcn/labels.json",
+      "info_url": "/models/tflite_20261205T220218Z_alphabet_disjoint_ctr_gcn/model_info.json"
+    },
+    {
+      "id": "tflite_20261205T211413Z_alphabet_disjoint_hd_gcn",
+      "run_id": "tflite_20261205T211413Z_alphabet_disjoint_hd_gcn",
+      "title": "hd_gcn",
+      "scope": "alphabet",
+      "split_mode": "signer-disjoint",
+      "classes": 30,
+      "feature_mode": "xyz",
+      "best_epoch": 42,
+      "test_accuracy": 0.8233333333333334,
+      "test_macro_f1_supported": 0.8070644911574602,
+      "sha256": "ec406ad0366b42c925ada96b8943afca2b81a7caa599980ada28f389836454e7",
+      "val_classes_with_support": 29,
+      "test_classes_with_support": 30,
+      "model_url": "/models/tflite_20261205T211413Z_alphabet_disjoint_hd_gcn/model.tflite",
+      "labels_url": "/models/tflite_20261205T211413Z_alphabet_disjoint_hd_gcn/labels.json",
+      "info_url": "/models/tflite_20261205T211413Z_alphabet_disjoint_hd_gcn/model_info.json"
+    },
+    {
+      "id": "tflite_20261205T210936Z_alphabet_disjoint_voya_handgcn",
+      "run_id": "tflite_20261205T210936Z_alphabet_disjoint_voya_handgcn",
+      "title": "voya_handgcn",
+      "scope": "alphabet",
+      "split_mode": "signer-disjoint",
+      "classes": 30,
+      "feature_mode": "xyz",
+      "best_epoch": 55,
+      "test_accuracy": 0.7433333333333333,
+      "test_macro_f1_supported": 0.7050917188743671,
+      "sha256": "f67b46c17f71d99ff9b6ab90f7ff80556efd959527c92f1485f96f94ea44aefe",
+      "val_classes_with_support": 29,
+      "test_classes_with_support": 30,
+      "model_url": "/models/tflite_20261205T210936Z_alphabet_disjoint_voya_handgcn/model.tflite",
+      "labels_url": "/models/tflite_20261205T210936Z_alphabet_disjoint_voya_handgcn/labels.json",
+      "info_url": "/models/tflite_20261205T210936Z_alphabet_disjoint_voya_handgcn/model_info.json"
+    },
+    {
+      "id": "tflite_20261205T204521Z_alphabet_mixed_ctr_gcn",
+      "run_id": "tflite_20261205T204521Z_alphabet_mixed_ctr_gcn",
+      "title": "ctr_gcn",
+      "scope": "alphabet",
+      "split_mode": "sample",
+      "classes": 30,
+      "feature_mode": "xyz",
+      "best_epoch": 54,
+      "test_accuracy": 0.969309462915601,
+      "test_macro_f1_supported": 0.967849681843316,
+      "sha256": "4d9a8bd35dbfe4f49fb4294bc8d8f9e5e3fe4ed5047e081031ddda6f2b44a8e0",
+      "val_classes_with_support": 30,
+      "test_classes_with_support": 30,
+      "model_url": "/models/tflite_20261205T204521Z_alphabet_mixed_ctr_gcn/model.tflite",
+      "labels_url": "/models/tflite_20261205T204521Z_alphabet_mixed_ctr_gcn/labels.json",
+      "info_url": "/models/tflite_20261205T204521Z_alphabet_mixed_ctr_gcn/model_info.json"
+    },
+    {
+      "id": "tflite_20261205T194124Z_alphabet_mixed_hd_gcn",
+      "run_id": "tflite_20261205T194124Z_alphabet_mixed_hd_gcn",
+      "title": "hd_gcn",
+      "scope": "alphabet",
+      "split_mode": "sample",
+      "classes": 30,
+      "feature_mode": "xyz",
+      "best_epoch": 45,
+      "test_accuracy": 0.9667519181585678,
+      "test_macro_f1_supported": 0.9650233988979158,
+      "sha256": "1eb03adba9d0a9d227e7ceb4cbd5db747266c37a9020cd26d5dd44608b7e1561",
+      "val_classes_with_support": 30,
+      "test_classes_with_support": 30,
+      "model_url": "/models/tflite_20261205T194124Z_alphabet_mixed_hd_gcn/model.tflite",
+      "labels_url": "/models/tflite_20261205T194124Z_alphabet_mixed_hd_gcn/labels.json",
+      "info_url": "/models/tflite_20261205T194124Z_alphabet_mixed_hd_gcn/model_info.json"
+    },
+    {
+      "id": "tflite_20261205T174655Z_suite/alphabet_mixed_voya_handgcn",
+      "run_id": "tflite_20261205T174655Z_suite",
+      "title": "voya_handgcn",
+      "scope": "alphabet",
+      "split_mode": "sample",
+      "classes": 30,
+      "feature_mode": "xyz",
+      "best_epoch": 99,
+      "test_accuracy": 0.9386189258312021,
+      "test_macro_f1_supported": 0.9357037107535828,
+      "sha256": "93c70c37711bf612e87f6d23a86788f100bf1c8c3a69c8ac88e00f29788a859a",
+      "val_classes_with_support": 30,
+      "test_classes_with_support": 30,
+      "model_url": "/models/tflite_20261205T174655Z_suite/alphabet_mixed_voya_handgcn/model.tflite",
+      "labels_url": "/models/tflite_20261205T174655Z_suite/alphabet_mixed_voya_handgcn/labels.json",
+      "info_url": "/models/tflite_20261205T174655Z_suite/alphabet_mixed_voya_handgcn/model_info.json"
+    }
+  ],
+  "default_run": "tflite_20261205T221930Z_visign_voya_handgcn"
+}

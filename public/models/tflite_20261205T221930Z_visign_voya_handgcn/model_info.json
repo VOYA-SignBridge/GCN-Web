@@ -1,0 +1,21 @@
+{
+  "preset": "visign_voya_handgcn",
+  "architecture": "voya_handgcn",
+  "scope": "visign",
+  "split_mode": "sample",
+  "split_seed": 42,
+  "normalization_version": "hands126_v1",
+  "input_shape": [
+    1,
+    60,
+    126
+  ],
+  "input_dtype": "float32",
+  "output": "logits; apply softmax for display confidence",
+  "best_epoch": 63,
+  "test_accuracy": 0.6902654867256637,
+  "test_macro_f1_supported": 0.5462081128747795,
+  "training_device": "GPU",
+  "tflite_sha256": "effff582bacb927336c514f8c7b1ebf738f6f6683a427a3669103b2e3a2e9a37",
+  "tflite_max_abs_logit_error": 7.62939453125e-06
+}

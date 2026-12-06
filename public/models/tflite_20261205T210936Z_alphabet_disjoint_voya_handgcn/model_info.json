@@ -1,0 +1,21 @@
+{
+  "preset": "alphabet_disjoint_voya_handgcn",
+  "architecture": "voya_handgcn",
+  "scope": "alphabet",
+  "split_mode": "signer-disjoint",
+  "split_seed": 42,
+  "normalization_version": "hands126_v1",
+  "input_shape": [
+    1,
+    60,
+    126
+  ],
+  "input_dtype": "float32",
+  "output": "logits; apply softmax for display confidence",
+  "best_epoch": 55,
+  "test_accuracy": 0.7433333333333333,
+  "test_macro_f1_supported": 0.7050917188743671,
+  "training_device": "GPU",
+  "tflite_sha256": "f67b46c17f71d99ff9b6ab90f7ff80556efd959527c92f1485f96f94ea44aefe",
+  "tflite_max_abs_logit_error": 4.76837158203125e-06
+}
