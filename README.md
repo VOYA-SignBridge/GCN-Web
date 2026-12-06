@@ -11,6 +11,19 @@ Web tĩnh để thử 7 model TFLite bằng camera. MediaPipe trích xuất keyp
 
 `node_modules/` và `dist/` được bỏ qua bởi Git. Checkpoint, dataset và code huấn luyện không nằm trong repo web.
 
+## Kết quả ViSign trên tập test
+
+Model `tflite_20261205T221930Z_visign_voya_handgcn` nhận diện 99 từ. Trên 226 mẫu test: accuracy **69,03%**, macro-F1 **54,62%**. Theo từng hàng của ma trận nhầm lẫn, **37/99 từ đạt recall 100%** (mọi mẫu test của từ đó được dự đoán đúng):
+
+| Đúng / tổng mẫu test | Từ |
+| --- | --- |
+| 4/4 | Áp dụng, Ăn mừng, Chân, Nghe, Nhà, Trưa |
+| 3/3 | Bệnh viện, Chiều, Hy sinh, Khóc, Lây bệnh, Mời vào, Nặng, Nghỉ ngơi, Nhìn, Nhớ, Nói xấu, Ô tô, San sẻ, Đâu, Đầu |
+| 2/2 | Bế mạc, Giúp, Hôm nay, Họ, Phỏng vấn, Tối, Xin phép |
+| 1/1 | Ban ngày, Bạn thân, Bộ y tế, Chào, Chấp nhận, Khẩu trang, Thăm, Uống, Xe đạp |
+
+Đây là **recall trên tập test của từng từ**, không phải độ chính xác 100% của model hay cam kết khi dùng camera. Chỉ 20/37 từ trên cũng đạt precision 100%; các từ `1/1` cần thêm mẫu test để đánh giá tin cậy hơn. Số liệu lấy từ `metrics.json` của đúng run trên và phản ánh đánh giá TensorFlow của checkpoint đã xuất ra TFLite.
+
 ## Chạy tại máy
 
 ```bash
