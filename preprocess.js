@@ -3,7 +3,7 @@
 const TRAINING_WIDTH = 1280;
 const TRAINING_HEIGHT = 720;
 
-export function encodeCameraFrame(assigned, width, height) {
+export function cameraFrameTransform(width, height) {
   if (!(width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height))) {
     throw new Error("Kích thước camera không hợp lệ.");
   }
@@ -14,6 +14,11 @@ export function encodeCameraFrame(assigned, width, height) {
   const yScale = newHeight / TRAINING_HEIGHT;
   const xOffset = Math.floor((TRAINING_WIDTH - newWidth) / 2) / TRAINING_WIDTH;
   const yOffset = Math.floor((TRAINING_HEIGHT - newHeight) / 2) / TRAINING_HEIGHT;
+  return { xScale, yScale, xOffset, yOffset };
+}
+
+export function encodeCameraFrame(assigned, width, height) {
+  const { xScale, yScale, xOffset, yOffset } = cameraFrameTransform(width, height);
   const vector = new Float32Array(126);
   for (const [side, offset] of [["left", 0], ["right", 63]]) {
     const points = assigned[side];

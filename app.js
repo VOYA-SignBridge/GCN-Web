@@ -1,7 +1,7 @@
 "use strict";
 
 import { loadLiteRt, loadAndCompile, Tensor } from "@litertjs/core";
-import { encodeCameraFrame, normalizeFrames } from "./preprocess.js";
+import { cameraFrameTransform, encodeCameraFrame, normalizeFrames } from "./preprocess.js";
 
 const publicUrl = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, "")}`;
 const FRAME_COUNT = 60;
@@ -49,6 +49,8 @@ let activeLabels = null;
 let modelLoadToken = 0;
 let hands = null;
 let stream = null;
+let sourceWidth = 0;
+let sourceHeight = 0;
 let running = false;
 let sending = false;
 let predicting = false;
@@ -358,6 +360,7 @@ function assignHands(results) {
 
 function drawHand(points, color) {
   if (!points) return;
+  const { xScale, yScale, xOffset, yOffset } = cameraFrameTransform(sourceWidth, sourceHeight);
   context.strokeStyle = color;
   context.lineWidth = Math.max(2, canvas.width / 220);
   context.lineCap = "round";
@@ -365,8 +368,8 @@ function drawHand(points, color) {
     context.beginPath();
     chain.forEach((index, position) => {
       const point = points[index];
-      const x = point.x * canvas.width;
-      const y = point.y * canvas.height;
+      const x = (point.x * xScale + xOffset) * canvas.width;
+      const y = (point.y * yScale + yOffset) * canvas.height;
       if (position === 0) context.moveTo(x, y);
       else context.lineTo(x, y);
     });
@@ -374,7 +377,8 @@ function drawHand(points, color) {
   }
   for (const point of points) {
     context.beginPath();
-    context.arc(point.x * canvas.width, point.y * canvas.height, Math.max(3, canvas.width / 150), 0, Math.PI * 2);
+    context.arc((point.x * xScale + xOffset) * canvas.width,
+      (point.y * yScale + yOffset) * canvas.height, Math.max(3, canvas.width / 150), 0, Math.PI * 2);
     context.fillStyle = "#e9fff9";
     context.fill();
     context.strokeStyle = color;
@@ -547,8 +551,7 @@ function onResults(results) {
   } else {
     activeHand = null;
   }
-  const encoded = encodeCameraFrame(assigned, video.videoWidth || CAMERA_IDEAL_WIDTH,
-    video.videoHeight || CAMERA_IDEAL_HEIGHT);
+  const encoded = encodeCameraFrame(assigned, sourceWidth, sourceHeight);
   frames.push(encoded);
   if (selectedScope() === "visign") frames.push(encoded.slice());
   if (frames.length > FRAME_COUNT) frames.splice(0, frames.length - FRAME_COUNT);
@@ -587,16 +590,19 @@ function syncCameraGeometry() {
   const settings = stream.getVideoTracks()[0]?.getSettings();
   const width = video.videoWidth || settings?.width || CAMERA_IDEAL_WIDTH;
   const height = video.videoHeight || settings?.height || CAMERA_IDEAL_HEIGHT;
-  if (canvas.width !== width || canvas.height !== height) {
-    canvas.width = width;
-    canvas.height = height;
+  if (sourceWidth !== width || sourceHeight !== height) {
+    sourceWidth = width;
+    sourceHeight = height;
     if (running) {
       generation++;
       resetWindow();
     }
   }
-  el("cameraResolution").textContent = `${width} × ${height}`;
-  video.parentElement.style.aspectRatio = `${width} / ${height}`;
+  if (canvas.width !== CAMERA_IDEAL_WIDTH || canvas.height !== CAMERA_IDEAL_HEIGHT) {
+    canvas.width = CAMERA_IDEAL_WIDTH;
+    canvas.height = CAMERA_IDEAL_HEIGHT;
+  }
+  el("cameraResolution").textContent = `${CAMERA_IDEAL_WIDTH} × ${CAMERA_IDEAL_HEIGHT}`;
 }
 
 video.addEventListener("resize", syncCameraGeometry);
@@ -649,9 +655,10 @@ async function stopCamera() {
   cancelAnimationFrame(rafId);
   if (stream) stream.getTracks().forEach((track) => track.stop());
   stream = null;
+  sourceWidth = 0;
+  sourceHeight = 0;
   video.srcObject = null;
   el("cameraResolution").textContent = "—";
-  video.parentElement.style.aspectRatio = "";
   if (hands) {
     try { await hands.close(); } catch { /* send may still be ending */ }
   }

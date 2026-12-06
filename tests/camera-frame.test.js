@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { encodeCameraFrame, normalizeFrames } from "../preprocess.js";
+import { cameraFrameTransform, encodeCameraFrame, normalizeFrames } from "../preprocess.js";
 
 function close(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} != ${expected}`);
@@ -21,6 +21,19 @@ test("16:9 camera landmarks keep their original coordinates", () => {
   close(encoded[1], hand.left[0].y);
   close(encoded[5 * 3 + 2], 0.02);
   assert.ok(encoded.slice(63).every((value) => value === 0));
+});
+
+test("portrait hand landmarks align with the 16:9 camera view", () => {
+  const width = 720, height = 1280;
+  const point = { x: 0.25, y: 0.4, z: 0.01 };
+  const hand = { left: Array.from({ length: 21 }, () => point) };
+  const transform = cameraFrameTransform(width, height);
+  const encoded = encodeCameraFrame(hand, width, height);
+  close(encoded[0], point.x * transform.xScale + transform.xOffset);
+  close(encoded[1], point.y * transform.yScale + transform.yOffset);
+  close(encoded[2], point.z);
+  close(transform.xScale, 405 / 1280);
+  close(transform.xOffset, 437 / 1280);
 });
 
 test("portrait and 4:3 cameras preserve hand shape after 16:9 mapping", () => {
