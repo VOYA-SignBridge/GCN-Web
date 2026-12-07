@@ -32,3 +32,15 @@ test("video hand slots follow extraction handedness and highest score", () => {
   assert.equal(assigned.left, left);
   assert.equal(assigned.right, right);
 });
+
+test("video hand slots accept MediaPipe Tasks result categories", () => {
+  const left = Array.from({ length: 21 }, () => ({ x: 0.2, y: 0.3, z: 0 }));
+  const right = Array.from({ length: 21 }, () => ({ x: 0.8, y: 0.3, z: 0 }));
+  const assigned = assignVideoHands({
+    landmarks: [left, right],
+    handedness: [[{ categoryName: "Right", score: 0.9 }],
+      [{ categoryName: "Left", score: 0.8 }]],
+  });
+  assert.equal(assigned.left, left);
+  assert.equal(assigned.right, right);
+});

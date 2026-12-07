@@ -6,7 +6,7 @@ Web tĩnh để thử các model TFLite bằng camera. MediaPipe trích xuất k
 
 - `index.html`, `app.js`, `app.css`, `preprocess.js`, `video-preprocess.js`, `video-upload.css`: giao diện và tiền xử lý.
 - `public/models/`: `catalog.json` và các bộ `model.tflite`, `labels.json`, `model_info.json`.
-- `public/vendor/`: MediaPipe Hands; `public/litert-wasm/`: LiteRT Wasm.
+- `public/vendor/`: MediaPipe Hands cho camera bảng chữ cái; `public/mediapipe-tasks/`: Hand Landmarker cho ViSign realtime và video upload; `public/litert-wasm/`: LiteRT Wasm.
 - `.github/workflows/deploy.yml`: build và triển khai GitHub Pages từ nhánh `main`.
 
 `node_modules/` và `dist/` được bỏ qua bởi Git. Checkpoint, dataset và code huấn luyện không nằm trong repo web.
@@ -21,7 +21,7 @@ Web tĩnh để thử các model TFLite bằng camera. MediaPipe trích xuất k
 | HD-GCN | 77,88% | 62,19% |
 | CTR-GCN | 76,55% | 62,01% |
 
-Web chọn số frame theo `model_info.json`: với ViSign32, camera thu 30 frame thực rồi lấy đều thành 32; video tải lên được lấy 32 mốc trên toàn clip. Bản 60 frame vẫn dùng cách thu cũ. Kết quả trên camera có thể khác đánh giá test vì MediaPipe và cách đọc video trong browser khác luồng trích xuất offline.
+Web chọn số frame theo `model_info.json`: với ViSign32, camera thu 30 frame thực rồi lấy đều thành 32; video tải lên được lấy 32 mốc trên toàn clip. Bản 60 frame vẫn dùng cách thu cũ. Camera ViSign và video upload dùng đúng model MediaPipe Tasks Hand Landmarker đã dùng khi trích xuất tập train và ánh xạ ảnh gốc vào khung 16:9. Camera bảng chữ cái giữ MediaPipe Hands cũ của VOYA. Cách chọn 30 frame realtime và cách trình duyệt giải mã video vẫn có thể khác clip huấn luyện.
 
 Model `tflite_20261205T221930Z_visign_voya_handgcn` nhận diện 99 từ. Trên 226 mẫu test: accuracy **69,03%**, macro-F1 **54,62%**. Theo từng hàng của ma trận nhầm lẫn, **37/99 từ đạt recall 100%** (mọi mẫu test của từ đó được dự đoán đúng):
 
@@ -43,7 +43,7 @@ npm run dev
 
 Mở `http://127.0.0.1:8768`. Chế độ `?selftest=1` thử một lượt suy luận TFLite không cần camera. Camera cần HTTPS hoặc localhost và quyền truy cập của người dùng.
 
-Để thử một video chứa một từ, chọn model rồi chọn file ở mục **Thử bằng video** và bấm **Phân tích video**. Trình duyệt lấy 32 hoặc 60 mốc theo model trên toàn clip, nhận diện tối đa hai tay và hiển thị top 3. Video không rời thiết bị. Video upload dùng MediaPipe Hands của web; số liệu test trong `metrics.json` được tính trên keypoint đã trích xuất bằng MediaPipe Tasks và model TensorFlow trước bước xuất TFLite, nên không phản ánh trực tiếp chất lượng camera/web.
+Để thử một video chứa một từ, chọn model rồi chọn file ở mục **Thử bằng video** và bấm **Phân tích video**. Trình duyệt lấy 32 hoặc 60 mốc theo model trên toàn clip, nhận diện tối đa hai tay và hiển thị top 3. Video không rời thiết bị. Video upload dùng cùng file `hand_landmarker.task` như bước tạo tập train; số liệu test trong `metrics.json` được tính trên keypoint offline và không bao gồm sai khác do trình duyệt giải mã video.
 
 Một số file `.mp4` của ViSign dùng codec `mp4v` mà trình duyệt không giải mã được. Web sẽ tự tải FFmpeg WebAssembly (~32 MB) khi gặp file như vậy, chuyển sang H.264 ngay trên thiết bị, rồi tiếp tục nhận diện. Điện thoại có thể mất thêm thời gian hoặc không đủ bộ nhớ cho video lớn; giới hạn tự chuyển là 128 MB.
 

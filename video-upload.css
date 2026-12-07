@@ -7,6 +7,10 @@
   object-fit: contain;
 }
 
+.camera-stage.native-letterbox video {
+  object-fit: contain;
+}
+
 .upload-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(270px, 390px);

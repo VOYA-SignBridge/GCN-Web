@@ -3,6 +3,7 @@
 import { loadLiteRt, loadAndCompile, Tensor } from "@litertjs/core";
 import { cameraCoverCrop, cameraFrameTransform, encodeCameraFrame, normalizeFrames } from "./preprocess.js";
 import { assignVideoHands, nearestResampleFrames, videoSampleTimes } from "./video-preprocess.js";
+import { createTasksHandDetector } from "./hand-detector.js";
 
 const publicUrl = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, "")}`;
 const FRAME_COUNT = 60;
@@ -57,6 +58,7 @@ let activeLabels = null;
 let activeInputFrames = FRAME_COUNT;
 let modelLoadToken = 0;
 let hands = null;
+let cameraUsesTasks = false;
 let stream = null;
 let sourceWidth = 0;
 let sourceHeight = 0;
@@ -158,6 +160,10 @@ function captureFrameCount() {
 
 function acceptsTwoHands() {
   return selectedScope() === "visign" || selectedScope() === "multivsl";
+}
+
+function usesTaskLandmarks() {
+  return ["visign", "multivsl"].includes(selectedScope());
 }
 
 function setModelMeta() {
@@ -579,7 +585,7 @@ async function seekUploadedVideo(time) {
   }
 }
 
-function drawUploadedHands(assigned, width, height) {
+function drawLetterboxedHands(assigned, width, height) {
   context.clearRect(0, 0, canvas.width, canvas.height);
   const { xScale, yScale, xOffset, yOffset } = cameraFrameTransform(width, height);
   for (const [side, color] of [["left", "#55e2ca"], ["right", "#8db5ff"]]) {
@@ -605,7 +611,6 @@ async function analyzeUploadedVideo(file) {
   clearError();
   try {
     if (!model || !labels) throw new Error("Hãy chờ model TFLite tải xong.");
-    if (typeof window.Hands !== "function") throw new Error("MediaPipe Hands chưa tải xong.");
     if (running) await stopCamera();
     releaseUploadedVideo();
     generation++;
@@ -649,22 +654,16 @@ async function analyzeUploadedVideo(file) {
     el("sourceTitle").textContent = "Video đã tải lên";
     el("cameraResolution").textContent = `${width} × ${height} → 16:9`;
     setStatus("Đang trích xuất keypoint từ video...", true);
-    let latestResults = null;
-    detector = new window.Hands({ locateFile: (name) => publicUrl(`vendor/${name}`) });
-    detector.setOptions({ maxNumHands: 2, modelComplexity: 1, refineLandmarks: true,
-      minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-    detector.onResults((results) => { latestResults = results; });
+    detector = await createTasksHandDetector(publicUrl("mediapipe-tasks/"));
     let detected = 0;
     for (let index = 0; index < inputFrames; index++) {
       if (token !== uploadToken || modelId !== modelSelect.value) return;
       await seekUploadedVideo(times[index]);
-      latestResults = null;
-      await detector.send({ image: video });
-      if (!latestResults) throw new Error(`MediaPipe không trả về keypoint ở frame ${index + 1}.`);
-      const assigned = assignVideoHands(latestResults);
+      const result = detector.detect(video);
+      const assigned = assignVideoHands(result);
       if (assigned.left || assigned.right) detected++;
       frames.push(encodeCameraFrame(assigned, width, height));
-      drawUploadedHands(assigned, width, height);
+      drawLetterboxedHands(assigned, width, height);
       updateProgress(inputFrames);
       if (index % 5 === 4 || index === inputFrames - 1) {
         el("uploadStatus").textContent = `Đang đọc ${index + 1}/${inputFrames} mốc · thấy tay ${detected}/${index + 1}`;
@@ -706,9 +705,12 @@ function onResults(results) {
   if (!running) return;
   syncCameraGeometry();
   context.clearRect(0, 0, canvas.width, canvas.height);
-  const assigned = assignHands(results);
-  const detected = (results.multiHandLandmarks || []).filter((points) => points?.length === 21);
-  const hasHand = detected.length > 0;
+  const assigned = cameraUsesTasks ? assignVideoHands(results) : assignHands(results);
+  const detected = (cameraUsesTasks ? results.landmarks : results.multiHandLandmarks || [])
+    || [];
+  const validHands = detected
+    .filter((points) => points?.length === 21);
+  const hasHand = validHands.length > 0;
   if (!hasHand) {
     if (acceptsTwoHands() && wordPhase === "ready") return;
     ambiguousHandStreak = 0;
@@ -729,7 +731,11 @@ function onResults(results) {
   }
   noHandStreak = 0;
   if (!assigned.left && !assigned.right) {
-    detected.forEach((points) => drawHand(points, "#a9b9c7"));
+    if (cameraUsesTasks) {
+      drawLetterboxedHands({ left: validHands[0] }, sourceWidth, sourceHeight);
+    } else {
+      validHands.forEach((points) => drawHand(points, "#a9b9c7"));
+    }
     ambiguousHandStreak++;
     if (ambiguousHandStreak === 1) setStatus("Chưa xác định rõ tay trái/phải", true);
     if (ambiguousHandStreak === NO_HAND_RESET_FRAMES) {
@@ -743,8 +749,11 @@ function onResults(results) {
     return;
   }
   ambiguousHandStreak = 0;
-  drawHand(assigned.left, "#55e2ca");
-  drawHand(assigned.right, "#8db5ff");
+  if (cameraUsesTasks) drawLetterboxedHands(assigned, sourceWidth, sourceHeight);
+  else {
+    drawHand(assigned.left, "#55e2ca");
+    drawHand(assigned.right, "#8db5ff");
+  }
   if (acceptsTwoHands() && wordPhase === "awaiting-clear") return;
   if (acceptsTwoHands() && wordPhase === "ready") {
     clearPrediction();
@@ -768,7 +777,9 @@ function onResults(results) {
   } else {
     activeHand = null;
   }
-  const encoded = encodeCameraFrame(assigned, CAMERA_IDEAL_WIDTH, CAMERA_IDEAL_HEIGHT);
+  const encoded = encodeCameraFrame(assigned,
+    cameraUsesTasks ? sourceWidth : CAMERA_IDEAL_WIDTH,
+    cameraUsesTasks ? sourceHeight : CAMERA_IDEAL_HEIGHT);
   frames.push(encoded);
   if (selectedScope() === "visign" && activeInputFrames === FRAME_COUNT) frames.push(encoded.slice());
   const captureCount = captureFrameCount();
@@ -788,6 +799,11 @@ function onResults(results) {
 
 async function cameraLoop(timestamp) {
   if (!running) return;
+  if (cameraUsesTasks !== usesTaskLandmarks()) {
+    await stopCamera();
+    setStatus("Tiền xử lý camera đã đổi; bật lại camera cho mô hình mới.");
+    return;
+  }
   rafId = requestAnimationFrame(cameraLoop);
   const frameInterval = selectedScope() === "visign" ? VISIGN_FRAME_INTERVAL_MS : FRAME_INTERVAL_MS;
   if (sending || timestamp - lastFrameAt < frameInterval || video.readyState < 2) return;
@@ -795,12 +811,17 @@ async function cameraLoop(timestamp) {
   sending = true;
   try {
     syncCameraGeometry();
-    // Match the visible cover crop so MediaPipe and the skeleton share one 16:9 view.
-    const crop = cameraCoverCrop(sourceWidth, sourceHeight,
-      CAMERA_IDEAL_WIDTH, CAMERA_IDEAL_HEIGHT);
-    cameraFrameContext.drawImage(video, crop.x, crop.y, crop.width, crop.height,
-      0, 0, CAMERA_IDEAL_WIDTH, CAMERA_IDEAL_HEIGHT);
-    await hands.send({ image: cameraFrame });
+    if (cameraUsesTasks) {
+      // ViSign train detects on the full native frame, then letterboxes landmarks.
+      onResults(hands.detect(video));
+    } else {
+      // Preserve the VOYA alphabet camera's centered 16:9 cover crop.
+      const crop = cameraCoverCrop(sourceWidth, sourceHeight,
+        CAMERA_IDEAL_WIDTH, CAMERA_IDEAL_HEIGHT);
+      cameraFrameContext.drawImage(video, crop.x, crop.y, crop.width, crop.height,
+        0, 0, CAMERA_IDEAL_WIDTH, CAMERA_IDEAL_HEIGHT);
+      await hands.send({ image: cameraFrame });
+    }
   } catch (error) {
     showError(`MediaPipe không xử lý được camera: ${error.message || error}`);
     await stopCamera();
@@ -833,7 +854,8 @@ video.addEventListener("resize", syncCameraGeometry);
 
 async function startCamera() {
   clearError();
-  if (typeof window.Hands !== "function") {
+  const useTasks = usesTaskLandmarks();
+  if (!useTasks && typeof window.Hands !== "function") {
     showError("Không tải được MediaPipe Hands. Kiểm tra gói @mediapipe/hands của VOYA.");
     return;
   }
@@ -855,10 +877,16 @@ async function startCamera() {
     await video.play();
     syncCameraGeometry();
     setStatus("Đang khởi tạo MediaPipe...");
-    hands = new window.Hands({ locateFile: (file) => publicUrl(`vendor/${file}`) });
-    hands.setOptions({ maxNumHands: 2, modelComplexity: 1, refineLandmarks: true,
-      minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-    hands.onResults(onResults);
+    if (useTasks) {
+      hands = await createTasksHandDetector(publicUrl("mediapipe-tasks/"));
+    } else {
+      hands = new window.Hands({ locateFile: (file) => publicUrl(`vendor/${file}`) });
+      hands.setOptions({ maxNumHands: 2, modelComplexity: 1, refineLandmarks: true,
+        minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+      hands.onResults(onResults);
+    }
+    cameraUsesTasks = useTasks;
+    video.parentElement.classList.toggle("native-letterbox", useTasks);
     running = true;
     generation++;
     resetWindow();
@@ -889,6 +917,8 @@ async function stopCamera() {
     try { await hands.close(); } catch { /* send may still be ending */ }
   }
   hands = null;
+  cameraUsesTasks = false;
+  video.parentElement.classList.remove("native-letterbox");
   context.clearRect(0, 0, canvas.width, canvas.height);
   el("cameraPlaceholder").hidden = false;
   cameraButton.textContent = "Bật camera";

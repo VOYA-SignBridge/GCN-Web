@@ -25,13 +25,14 @@ export function nearestResampleFrames(frames, count) {
 export function assignVideoHands(results) {
   const assigned = {};
   const scores = {};
-  const landmarks = results.multiHandLandmarks || [];
-  const handedness = results.multiHandedness || [];
+  const landmarks = results.landmarks || results.multiHandLandmarks || [];
+  const handedness = results.handedness || results.multiHandedness || [];
   landmarks.forEach((points, index) => {
     if (points?.length !== 21) return;
-    const side = { Left: "right", Right: "left" }[handedness[index]?.label];
+    const category = Array.isArray(handedness[index]) ? handedness[index][0] : handedness[index];
+    const side = { Left: "right", Right: "left" }[category?.categoryName || category?.label];
     if (!side) return;
-    const score = handedness[index]?.score ?? 0;
+    const score = category?.score ?? 0;
     if (scores[side] === undefined || score > scores[side]) {
       assigned[side] = points;
       scores[side] = score;
