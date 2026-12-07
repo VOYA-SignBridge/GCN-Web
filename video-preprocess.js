@@ -9,6 +9,16 @@ export function videoSampleTimes(duration, count = 60) {
   return Array.from({ length: count }, (_, index) => last * index / (count - 1));
 }
 
+// The ViSign32 training set samples 32 nearest native positions over each clip.
+// Reuse the same index rule for the 30 native camera observations.
+export function nearestResampleFrames(frames, count) {
+  if (!Array.isArray(frames) || frames.length < 2 || !Number.isInteger(count) || count < 2) {
+    throw new Error("Chuỗi frame hoặc số mốc không hợp lệ.");
+  }
+  return Array.from({ length: count }, (_, index) =>
+    frames[Math.round(index * (frames.length - 1) / (count - 1))]);
+}
+
 // Match the extraction code: use MediaPipe's handedness for each frame,
 // reversing its camera-perspective label and keeping the strongest detection
 // when both detections claim the same side.

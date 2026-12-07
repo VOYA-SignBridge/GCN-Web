@@ -63,3 +63,12 @@ test("portrait and 4:3 cameras preserve hand shape after 16:9 mapping", () => {
     }
   }
 });
+
+test("hands126_v1 normalizes a 32-frame sequence for the new ViSign models", () => {
+  const raw = encodeCameraFrame(handInPixels(1280, 720), 1280, 720);
+  const result = normalizeFrames(Array.from({ length: 32 }, () => raw), 32);
+  assert.equal(result.length, 32 * 126);
+  close(result[0], 0);
+  close(result[17 * 3 + 1], 1);
+  assert.ok(result.slice(63, 126).every((value) => value === 0));
+});

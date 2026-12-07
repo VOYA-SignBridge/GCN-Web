@@ -2,10 +2,11 @@
 
 import { loadLiteRt, loadAndCompile, Tensor } from "@litertjs/core";
 import { cameraCoverCrop, cameraFrameTransform, encodeCameraFrame, normalizeFrames } from "./preprocess.js";
-import { assignVideoHands, videoSampleTimes } from "./video-preprocess.js";
+import { assignVideoHands, nearestResampleFrames, videoSampleTimes } from "./video-preprocess.js";
 
 const publicUrl = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, "")}`;
 const FRAME_COUNT = 60;
+const VISIGN_NATIVE_FRAME_COUNT = 30;
 const FRAME_INTERVAL_MS = 33;
 // ViSign source clips are 30 frames (median ~12.34 fps), each repeated during
 // extraction to form the 60-frame training sequence.
@@ -53,6 +54,7 @@ let activeModel = null;
 let activeModelId = null;
 let activeModelHash = null;
 let activeLabels = null;
+let activeInputFrames = FRAME_COUNT;
 let modelLoadToken = 0;
 let hands = null;
 let stream = null;
@@ -122,7 +124,7 @@ function resetWindow({ preservePrediction = false } = {}) {
   ambiguousHandStreak = 0;
   lastPredictAt = 0;
   wordPhase = "collecting";
-  el("frameCount").textContent = "0 / 60";
+  el("frameCount").textContent = `0 / ${captureFrameCount()}`;
   el("frameFill").style.width = "0%";
   if (!preservePrediction) clearPrediction();
 }
@@ -134,14 +136,24 @@ function readyForNextWord() {
   setStatus("Sẵn sàng cho từ tiếp theo", true);
 }
 
-function updateProgress() {
-  el("frameCount").textContent = `${frames.length} / ${FRAME_COUNT}`;
-  el("frameFill").style.width = `${(frames.length / FRAME_COUNT) * 100}%`;
+function updateProgress(target = captureFrameCount()) {
+  el("frameCount").textContent = `${frames.length} / ${target}`;
+  el("frameFill").style.width = `${Math.min(100, frames.length / target * 100)}%`;
 }
 
 function selectedScope() {
   const model = models.find((item) => item.id === modelSelect.value);
   return model?.scope || runs.find((run) => run.id === model?.run_id)?.scope || "alphabet";
+}
+
+function selectedInputFrames() {
+  const model = models.find((item) => item.id === modelSelect.value);
+  return model?.input_shape?.[1] === 32 ? 32 : FRAME_COUNT;
+}
+
+function captureFrameCount() {
+  return selectedScope() === "visign" && selectedInputFrames() === 32
+    ? VISIGN_NATIVE_FRAME_COUNT : FRAME_COUNT;
 }
 
 function acceptsTwoHands() {
@@ -155,7 +167,7 @@ function setModelMeta() {
   const valCoverage = model.val_classes_with_support == null ? "" : ` · val ${model.val_classes_with_support}/${model.classes} nhãn`;
   const testCoverage = model.test_classes_with_support == null ? "" : ` · test ${model.test_classes_with_support}/${model.classes} nhãn`;
   const checkpoint = Number.isInteger(model.best_epoch) ? `Checkpoint epoch ${model.best_epoch}` : "Checkpoint VOYA gốc";
-  el("modelMeta").textContent = `${checkpoint} · ${model.classes} nhãn${score}${valCoverage}${testCoverage}`;
+  el("modelMeta").textContent = `${checkpoint} · ${selectedInputFrames()} frame · ${model.classes} nhãn${score}${valCoverage}${testCoverage}`;
   const scope = selectedScope();
   const split = scope === "visign" ? "ViSign · từ vựng · chia theo clip"
     : scope === "multivsl" ? "Multi-VSL · từ vựng"
@@ -164,7 +176,7 @@ function setModelMeta() {
   const coords = model.feature_mode === "xy" ? "x,y" : "x,y,z";
   el("datasetScope").textContent = `${split} · ${coords}`;
   el("captureGuidance").textContent = acceptsTwoHands()
-    ? "Nhận một hoặc hai tay. Sau khi dự đoán, đưa tay ra khỏi khung hoặc bấm “Thử từ tiếp theo” để bắt đầu lượt mới."
+    ? `${selectedInputFrames() === 32 ? "Thu 30 frame camera, lấy đều thành 32 mốc. " : ""}Nhận một hoặc hai tay. Sau khi dự đoán, đưa tay ra khỏi khung hoặc bấm “Thử từ tiếp theo” để bắt đầu lượt mới.`
     : "Chỉ nhận một tay cho bảng chữ cái. Đổi tay hoặc mô hình sẽ thu lại 60 frame; khi thấy hai tay, hệ thống chờ bạn đưa một tay ra khỏi khung hình.";
   nextWordButton.hidden = !acceptsTwoHands();
   nextWordButton.disabled = !running;
@@ -182,7 +194,7 @@ function selectRun(runId, preferredModel = null, preserveWindow = false) {
     cancelUpload();
     generation++;
     resetWindow();
-    if (running) setStatus("Đã đổi phiên bản, đang thu lại 60 frame", true);
+    if (running) setStatus(`Đã đổi phiên bản, đang thu lại ${captureFrameCount()} frame`, true);
   }
   setModelMeta();
   void loadSelectedModel();
@@ -199,6 +211,7 @@ async function loadSelectedModel() {
   activeModelId = null;
   activeModelHash = null;
   activeLabels = null;
+  activeInputFrames = FRAME_COUNT;
   setStatus("Đang tải mô hình TFLite...");
   try {
     runtimePromise ||= loadLiteRt(publicUrl("litert-wasm/"));
@@ -208,9 +221,14 @@ async function loadSelectedModel() {
     ]);
     if (!labelsResponse.ok || !infoResponse.ok) throw new Error("Không tải được nhãn hoặc cấu hình mô hình.");
     const [labels, info] = await Promise.all([labelsResponse.json(), infoResponse.json()]);
+    const inputFrames = info.input_shape?.[1];
     if (!Array.isArray(labels) || labels.length !== model.classes
         || info.normalization_version !== "hands126_v1"
-        || JSON.stringify(info.input_shape) !== JSON.stringify([1, 60, 126])) {
+        || ![32, 60].includes(inputFrames)
+        || JSON.stringify(info.input_shape) !== JSON.stringify([1, inputFrames, 126])
+        || (inputFrames === 32 && (info.scope !== "visign"
+          || info.temporal_resampling !== "native_frame_nearest_32_v1"))
+        || (model.input_shape && JSON.stringify(model.input_shape) !== JSON.stringify(info.input_shape))) {
       throw new Error("Nhãn hoặc định dạng đầu vào TFLite không khớp.");
     }
     const cacheKey = `${model.id}:${model.sha256}`;
@@ -224,13 +242,14 @@ async function loadSelectedModel() {
     activeModelId = model.id;
     activeModelHash = model.sha256;
     activeLabels = labels;
+    activeInputFrames = inputFrames;
     el("deviceName").textContent = "BROWSER · WASM";
     cameraButton.disabled = Boolean(uploadJob);
     uploadButton.disabled = Boolean(uploadJob) || !videoFile.files?.length;
     if (running) { generation++; resetWindow(); }
     setStatus(running ? "Đang nhận diện trực tiếp" : "Sẵn sàng bật camera", running);
     if (new URLSearchParams(window.location.search).has("selftest")) {
-      const logits = await inferLogits(compiled, new Float32Array(60 * 126));
+      const logits = await inferLogits(compiled, new Float32Array(inputFrames * 126), inputFrames);
       if (logits.length !== labels.length || !logits.every(Number.isFinite)) {
         throw new Error("TFLite self-test trả về logits không hợp lệ.");
       }
@@ -243,6 +262,7 @@ async function loadSelectedModel() {
       activeModelId = null;
       activeModelHash = null;
       activeLabels = null;
+      activeInputFrames = FRAME_COUNT;
       cameraButton.disabled = true;
       uploadButton.disabled = true;
       showError(`Không tải được TFLite: ${error.message || error}`);
@@ -453,8 +473,9 @@ function predictionsFromLogits(logits, labels = activeLabels) {
   return { label: top[0].label, confidence: top[0].confidence, top };
 }
 
-async function inferLogits(compiled, vector) {
-  const input = new Tensor(vector, [1, 60, 126]);
+async function inferLogits(compiled, vector, frameCount = FRAME_COUNT) {
+  if (vector.length !== frameCount * 126) throw new Error("Số tọa độ không khớp model.");
+  const input = new Tensor(vector, [1, frameCount, 126]);
   let outputs;
   try {
     outputs = await compiled.run(input);
@@ -468,13 +489,16 @@ async function inferLogits(compiled, vector) {
 }
 
 async function requestPrediction() {
-  if (predicting || frames.length < FRAME_COUNT || !running || !activeModel) return;
+  if (predicting || frames.length < captureFrameCount() || !running || !activeModel) return;
   predicting = true;
   const selectedModel = modelSelect.value;
   const requestGeneration = generation;
   try {
     const model = activeModel;
-    const logits = await inferLogits(model, normalizeFrames(frames));
+    const prepared = activeInputFrames === 32
+      ? nearestResampleFrames(frames, activeInputFrames) : frames;
+    const logits = await inferLogits(model,
+      normalizeFrames(prepared, activeInputFrames), activeInputFrames);
     const data = predictionsFromLogits(logits);
     if (running && requestGeneration === generation && selectedModel === modelSelect.value) {
       showTopPredictions(data.top);
@@ -574,6 +598,7 @@ async function analyzeUploadedVideo(file) {
   const modelId = modelSelect.value;
   const model = activeModel;
   const labels = activeLabels;
+  const inputFrames = activeInputFrames;
   let detector = null;
   uploadButton.disabled = true;
   cameraButton.disabled = true;
@@ -614,7 +639,7 @@ async function analyzeUploadedVideo(file) {
     video.pause();
     const width = video.videoWidth;
     const height = video.videoHeight;
-    const times = videoSampleTimes(video.duration, FRAME_COUNT);
+    const times = videoSampleTimes(video.duration, inputFrames);
     if (!(width > 0 && height > 0)) throw new Error("Video không có kích thước khung hình hợp lệ.");
     if (token !== uploadToken || modelId !== modelSelect.value) return;
     canvas.width = CAMERA_IDEAL_WIDTH;
@@ -630,7 +655,7 @@ async function analyzeUploadedVideo(file) {
       minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
     detector.onResults((results) => { latestResults = results; });
     let detected = 0;
-    for (let index = 0; index < FRAME_COUNT; index++) {
+    for (let index = 0; index < inputFrames; index++) {
       if (token !== uploadToken || modelId !== modelSelect.value) return;
       await seekUploadedVideo(times[index]);
       latestResults = null;
@@ -640,22 +665,24 @@ async function analyzeUploadedVideo(file) {
       if (assigned.left || assigned.right) detected++;
       frames.push(encodeCameraFrame(assigned, width, height));
       drawUploadedHands(assigned, width, height);
-      updateProgress();
-      if (index % 5 === 4 || index === FRAME_COUNT - 1) {
-        el("uploadStatus").textContent = `Đang đọc ${index + 1}/60 mốc · thấy tay ${detected}/${index + 1}`;
+      updateProgress(inputFrames);
+      if (index % 5 === 4 || index === inputFrames - 1) {
+        el("uploadStatus").textContent = `Đang đọc ${index + 1}/${inputFrames} mốc · thấy tay ${detected}/${index + 1}`;
       }
     }
     if (token !== uploadToken || modelId !== modelSelect.value) return;
     if (detected === 0) throw new Error("MediaPipe không tìm thấy tay trong video.");
     setStatus("Đang chạy TFLite trên video...", true);
-    const logits = await inferLogits(model, normalizeFrames(frames));
+    const logits = await inferLogits(model, normalizeFrames(frames, inputFrames), inputFrames);
     if (token !== uploadToken || modelId !== modelSelect.value) return;
     const prediction = predictionsFromLogits(logits, labels);
     showTopPredictions(prediction.top);
     if (prediction.confidence > DISPLAY_CONFIDENCE_THRESHOLD) showPrimaryPrediction(prediction);
     else clearPrimaryPrediction();
-    const quality = detected < 36 ? " · dưới ngưỡng 36/60 frame có tay của tập train" : "";
-    el("uploadStatus").textContent = `Top 1: ${prediction.label} (${(prediction.confidence * 100).toFixed(1)}%) · thấy tay ${detected}/60${quality}`;
+    const minimumDetected = inputFrames === 32 ? 18 : 36;
+    const quality = detected < minimumDetected
+      ? ` · dưới ngưỡng ${minimumDetected}/${inputFrames} frame có tay của tập train` : "";
+    el("uploadStatus").textContent = `Top 1: ${prediction.label} (${(prediction.confidence * 100).toFixed(1)}%) · thấy tay ${detected}/${inputFrames}${quality}`;
     setStatus("Đã phân tích xong video", false);
   } catch (error) {
     if (token === uploadToken) {
@@ -743,16 +770,17 @@ function onResults(results) {
   }
   const encoded = encodeCameraFrame(assigned, CAMERA_IDEAL_WIDTH, CAMERA_IDEAL_HEIGHT);
   frames.push(encoded);
-  if (selectedScope() === "visign") frames.push(encoded.slice());
-  if (frames.length > FRAME_COUNT) frames.splice(0, frames.length - FRAME_COUNT);
+  if (selectedScope() === "visign" && activeInputFrames === FRAME_COUNT) frames.push(encoded.slice());
+  const captureCount = captureFrameCount();
+  if (frames.length > captureCount) frames.splice(0, frames.length - captureCount);
   updateProgress();
-  if (frames.length < FRAME_COUNT) setStatus(`Đang thu dữ liệu: ${frames.length}/60 frame`, true);
+  if (frames.length < captureCount) setStatus(`Đang thu dữ liệu: ${frames.length}/${captureCount} frame`, true);
   const now = performance.now();
-  if (frames.length === FRAME_COUNT && acceptsTwoHands()) {
+  if (frames.length === captureCount && acceptsTwoHands()) {
     wordPhase = "awaiting-clear";
     setStatus("Đang suy luận từ vựng...", true);
     void requestPrediction();
-  } else if (frames.length === FRAME_COUNT && now - lastPredictAt >= PREDICT_INTERVAL_MS) {
+  } else if (frames.length === captureCount && now - lastPredictAt >= PREDICT_INTERVAL_MS) {
     lastPredictAt = now;
     void requestPrediction();
   }

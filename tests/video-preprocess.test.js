@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { assignVideoHands, videoSampleTimes } from "../video-preprocess.js";
+import { assignVideoHands, nearestResampleFrames, videoSampleTimes } from "../video-preprocess.js";
 
 test("video sampling spans one entire clip with 60 ordered timestamps", () => {
   const times = videoSampleTimes(2.4);
@@ -9,6 +9,15 @@ test("video sampling spans one entire clip with 60 ordered timestamps", () => {
   assert.equal(times[0], 0);
   assert.ok(times[59] < 2.4 && times[59] > 2.39);
   assert.ok(times.every((time, index) => index === 0 || time > times[index - 1]));
+});
+
+test("ViSign32 samples the original 30 camera observations by nearest frame", () => {
+  const native = Array.from({ length: 30 }, (_, index) => [index]);
+  const prepared = nearestResampleFrames(native, 32);
+  assert.equal(prepared.length, 32);
+  assert.deepEqual(prepared.map((frame) => frame[0]),
+    Array.from({ length: 32 }, (_, index) => Math.round(index * 29 / 31)));
+  assert.equal(new Set(prepared).size, 30);
 });
 
 test("video hand slots follow extraction handedness and highest score", () => {

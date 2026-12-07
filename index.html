@@ -20,7 +20,7 @@
       <main>
         <div class="intro">
           <div><p class="eyebrow">LIVE MODEL PREVIEW</p><h1>Thử nhận diện<br/><span>ký hiệu bằng camera</span></h1><p class="intro-copy">Chọn mô hình, bật camera hoặc tải một video ký hiệu lên. MediaPipe vẽ khung xương; TFLite suy luận ngay trong trình duyệt.</p></div>
-          <div class="intro-stat"><span>60</span><small>frame / cửa sổ suy luận</small></div>
+          <div class="intro-stat"><span>32 / 60</span><small>frame / cửa sổ suy luận</small></div>
         </div>
 
         <div class="workspace">
@@ -43,7 +43,7 @@
           </aside>
         </div>
         <section class="upload-card" aria-label="Thử nhận diện từ video">
-          <div><span class="section-kicker">THỬ BẰNG VIDEO</span><h2>Tải một video ký hiệu</h2><p>Chọn video chứa một từ. Web lấy 60 mốc đều trên toàn clip, giữ trọn khung hình và chạy cùng model TFLite đang chọn. Video ViSign dùng codec mp4v sẽ được tự chuyển sang H.264 ngay trên thiết bị nếu trình duyệt không đọc được.</p></div>
+          <div><span class="section-kicker">THỬ BẰNG VIDEO</span><h2>Tải một video ký hiệu</h2><p>Chọn video chứa một từ. Web lấy 32 hoặc 60 mốc theo model đang chọn, giữ trọn khung hình và chạy TFLite trên thiết bị. Video ViSign dùng codec mp4v sẽ được tự chuyển sang H.264 ngay trên thiết bị nếu trình duyệt không đọc được.</p></div>
           <div class="upload-controls"><input id="videoFile" type="file" accept="video/*" aria-label="Chọn video ký hiệu" /><button id="uploadButton" class="primary-button" type="button" disabled>Phân tích video</button></div>
           <p id="uploadStatus" class="upload-status" role="status">Chọn model và một file video để bắt đầu.</p>
         </section>

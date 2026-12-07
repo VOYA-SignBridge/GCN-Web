@@ -13,6 +13,16 @@ Web tĩnh để thử các model TFLite bằng camera. MediaPipe trích xuất k
 
 ## Kết quả ViSign trên tập test
 
+Đã thêm lượt ViSign **32 frame** `tflite_20261207T094716Z_visign32_suite`. Các model dùng cùng 226 clip test và cùng split với lượt 60 frame; số dưới đây là đánh giá TensorFlow trên keypoint đã trích xuất:
+
+| Model 32 frame | Test accuracy | Test macro-F1 |
+| --- | ---: | ---: |
+| VOYA HandGCN | 64,60% | 47,21% |
+| HD-GCN | 77,88% | 62,19% |
+| CTR-GCN | 76,55% | 62,01% |
+
+Web chọn số frame theo `model_info.json`: với ViSign32, camera thu 30 frame thực rồi lấy đều thành 32; video tải lên được lấy 32 mốc trên toàn clip. Bản 60 frame vẫn dùng cách thu cũ. Kết quả trên camera có thể khác đánh giá test vì MediaPipe và cách đọc video trong browser khác luồng trích xuất offline.
+
 Model `tflite_20261205T221930Z_visign_voya_handgcn` nhận diện 99 từ. Trên 226 mẫu test: accuracy **69,03%**, macro-F1 **54,62%**. Theo từng hàng của ma trận nhầm lẫn, **37/99 từ đạt recall 100%** (mọi mẫu test của từ đó được dự đoán đúng):
 
 | Đúng / tổng mẫu test | Từ |
@@ -33,7 +43,7 @@ npm run dev
 
 Mở `http://127.0.0.1:8768`. Chế độ `?selftest=1` thử một lượt suy luận TFLite không cần camera. Camera cần HTTPS hoặc localhost và quyền truy cập của người dùng.
 
-Để thử một video chứa một từ, chọn model rồi chọn file ở mục **Thử bằng video** và bấm **Phân tích video**. Trình duyệt lấy 60 mốc đều trên toàn clip, nhận diện tối đa hai tay và hiển thị top 3. Video không rời thiết bị. Video upload dùng MediaPipe Hands của web; số liệu test trong `metrics.json` được tính trên keypoint đã trích xuất bằng MediaPipe Tasks và model TensorFlow trước bước xuất TFLite, nên không phản ánh trực tiếp chất lượng camera/web.
+Để thử một video chứa một từ, chọn model rồi chọn file ở mục **Thử bằng video** và bấm **Phân tích video**. Trình duyệt lấy 32 hoặc 60 mốc theo model trên toàn clip, nhận diện tối đa hai tay và hiển thị top 3. Video không rời thiết bị. Video upload dùng MediaPipe Hands của web; số liệu test trong `metrics.json` được tính trên keypoint đã trích xuất bằng MediaPipe Tasks và model TensorFlow trước bước xuất TFLite, nên không phản ánh trực tiếp chất lượng camera/web.
 
 Một số file `.mp4` của ViSign dùng codec `mp4v` mà trình duyệt không giải mã được. Web sẽ tự tải FFmpeg WebAssembly (~32 MB) khi gặp file như vậy, chuyển sang H.264 ngay trên thiết bị, rồi tiếp tục nhận diện. Điện thoại có thể mất thêm thời gian hoặc không đủ bộ nhớ cho video lớn; giới hạn tự chuyển là 128 MB.
 

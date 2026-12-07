@@ -1,6 +1,11 @@
 {
   "runs": [
     {
+      "id": "tflite_20261207T094716Z_visign32_suite",
+      "title": "20261207T094716Z_visign32_suite",
+      "scope": "visign"
+    },
+    {
       "id": "tflite_20261206T205639Z_visign_ctr_gcn",
       "title": "20261206T205639Z_visign_ctr_gcn",
       "scope": "visign"
@@ -53,6 +58,75 @@
   ],
   "models": [
     {
+      "id": "tflite_20261207T094716Z_visign32_suite/visign32_voya_handgcn",
+      "run_id": "tflite_20261207T094716Z_visign32_suite",
+      "title": "voya_handgcn",
+      "scope": "visign",
+      "split_mode": "sample",
+      "classes": 99,
+      "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        32,
+        126
+      ],
+      "best_epoch": 47,
+      "test_accuracy": 0.6460176991150443,
+      "test_macro_f1_supported": 0.47214205547538884,
+      "sha256": "5b40d04bcaaaf43a37db8ff35bbcdad0e80474f50ecf91bfd22a52e6c997d688",
+      "val_classes_with_support": 99,
+      "test_classes_with_support": 99,
+      "model_url": "/models/tflite_20261207T094716Z_visign32_suite/visign32_voya_handgcn/model.tflite",
+      "labels_url": "/models/tflite_20261207T094716Z_visign32_suite/visign32_voya_handgcn/labels.json",
+      "info_url": "/models/tflite_20261207T094716Z_visign32_suite/visign32_voya_handgcn/model_info.json"
+    },
+    {
+      "id": "tflite_20261207T094716Z_visign32_suite/visign32_hd_gcn",
+      "run_id": "tflite_20261207T094716Z_visign32_suite",
+      "title": "hd_gcn",
+      "scope": "visign",
+      "split_mode": "sample",
+      "classes": 99,
+      "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        32,
+        126
+      ],
+      "best_epoch": 62,
+      "test_accuracy": 0.7787610619469026,
+      "test_macro_f1_supported": 0.6218993688690658,
+      "sha256": "bf706a2254558b758d18ad70d20ae6142e44d5663f21b5cb2f35e51a2a4d2fbc",
+      "val_classes_with_support": 99,
+      "test_classes_with_support": 99,
+      "model_url": "/models/tflite_20261207T094716Z_visign32_suite/visign32_hd_gcn/model.tflite",
+      "labels_url": "/models/tflite_20261207T094716Z_visign32_suite/visign32_hd_gcn/labels.json",
+      "info_url": "/models/tflite_20261207T094716Z_visign32_suite/visign32_hd_gcn/model_info.json"
+    },
+    {
+      "id": "tflite_20261207T094716Z_visign32_suite/visign32_ctr_gcn",
+      "run_id": "tflite_20261207T094716Z_visign32_suite",
+      "title": "ctr_gcn",
+      "scope": "visign",
+      "split_mode": "sample",
+      "classes": 99,
+      "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        32,
+        126
+      ],
+      "best_epoch": 44,
+      "test_accuracy": 0.7654867256637168,
+      "test_macro_f1_supported": 0.6201378868045535,
+      "sha256": "15dd5ff36ebe40f3d09990f0fcd0be2dcac1d4db03032d1700752b5f9258e963",
+      "val_classes_with_support": 99,
+      "test_classes_with_support": 99,
+      "model_url": "/models/tflite_20261207T094716Z_visign32_suite/visign32_ctr_gcn/model.tflite",
+      "labels_url": "/models/tflite_20261207T094716Z_visign32_suite/visign32_ctr_gcn/labels.json",
+      "info_url": "/models/tflite_20261207T094716Z_visign32_suite/visign32_ctr_gcn/model_info.json"
+    },
+    {
       "id": "tflite_20261206T205639Z_visign_ctr_gcn",
       "run_id": "tflite_20261206T205639Z_visign_ctr_gcn",
       "title": "ctr_gcn",
@@ -60,6 +134,11 @@
       "split_mode": "sample",
       "classes": 99,
       "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        60,
+        126
+      ],
       "best_epoch": 35,
       "test_accuracy": 0.7743362831858407,
       "test_macro_f1_supported": 0.6183581850248516,
@@ -78,6 +157,11 @@
       "split_mode": "sample",
       "classes": 99,
       "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        60,
+        126
+      ],
       "best_epoch": 38,
       "test_accuracy": 0.8053097345132744,
       "test_macro_f1_supported": 0.672590989257656,
@@ -96,6 +180,11 @@
       "split_mode": "signer-disjoint",
       "classes": 30,
       "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        60,
+        126
+      ],
       "best_epoch": 37,
       "test_accuracy": 0.7366666666666667,
       "test_macro_f1_supported": 0.701499447264549,
@@ -114,6 +203,11 @@
       "split_mode": "signer-disjoint",
       "classes": 30,
       "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        60,
+        126
+      ],
       "best_epoch": 36,
       "test_accuracy": 0.8466666666666667,
       "test_macro_f1_supported": 0.8345239820155018,
@@ -132,6 +226,11 @@
       "split_mode": "signer-disjoint",
       "classes": 30,
       "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        60,
+        126
+      ],
       "best_epoch": 57,
       "test_accuracy": 0.8966666666666666,
       "test_macro_f1_supported": 0.8897836841521052,
@@ -150,6 +249,11 @@
       "split_mode": "sample",
       "classes": 99,
       "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        60,
+        126
+      ],
       "best_epoch": 63,
       "test_accuracy": 0.6902654867256637,
       "test_macro_f1_supported": 0.5462081128747795,
@@ -168,6 +272,11 @@
       "split_mode": "signer-disjoint",
       "classes": 30,
       "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        60,
+        126
+      ],
       "best_epoch": 31,
       "test_accuracy": 0.79,
       "test_macro_f1_supported": 0.7649104620836124,
@@ -186,6 +295,11 @@
       "split_mode": "signer-disjoint",
       "classes": 30,
       "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        60,
+        126
+      ],
       "best_epoch": 42,
       "test_accuracy": 0.8233333333333334,
       "test_macro_f1_supported": 0.8070644911574602,
@@ -204,6 +318,11 @@
       "split_mode": "signer-disjoint",
       "classes": 30,
       "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        60,
+        126
+      ],
       "best_epoch": 55,
       "test_accuracy": 0.7433333333333333,
       "test_macro_f1_supported": 0.7050917188743671,
@@ -222,6 +341,11 @@
       "split_mode": "sample",
       "classes": 30,
       "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        60,
+        126
+      ],
       "best_epoch": 54,
       "test_accuracy": 0.969309462915601,
       "test_macro_f1_supported": 0.967849681843316,
@@ -240,6 +364,11 @@
       "split_mode": "sample",
       "classes": 30,
       "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        60,
+        126
+      ],
       "best_epoch": 45,
       "test_accuracy": 0.9667519181585678,
       "test_macro_f1_supported": 0.9650233988979158,
@@ -258,6 +387,11 @@
       "split_mode": "sample",
       "classes": 30,
       "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        60,
+        126
+      ],
       "best_epoch": 99,
       "test_accuracy": 0.9386189258312021,
       "test_macro_f1_supported": 0.9357037107535828,
@@ -269,5 +403,5 @@
       "info_url": "/models/tflite_20261205T174655Z_suite/alphabet_mixed_voya_handgcn/model_info.json"
     }
   ],
-  "default_run": "tflite_20261206T205639Z_visign_ctr_gcn"
+  "default_run": "tflite_20261207T094716Z_visign32_suite"
 }

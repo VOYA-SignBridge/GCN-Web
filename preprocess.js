@@ -50,13 +50,14 @@ export function encodeCameraFrame(assigned, width, height) {
   return Array.from(vector);
 }
 
-// Mirrors VOYA's hands126_v1 normalization on 60 raw MediaPipe frames.
-export function normalizeFrames(rawFrames) {
-  if (!Array.isArray(rawFrames) || rawFrames.length !== 60) {
-    throw new Error("Cần đúng 60 frame camera.");
+// Mirrors VOYA's hands126_v1 normalization on each raw MediaPipe frame.
+export function normalizeFrames(rawFrames, frameCount = 60) {
+  if (!Number.isInteger(frameCount) || ![32, 60].includes(frameCount)
+      || !Array.isArray(rawFrames) || rawFrames.length !== frameCount) {
+    throw new Error(`Cần đúng ${frameCount} frame camera.`);
   }
-  const output = new Float32Array(60 * 126);
-  for (let frameIndex = 0; frameIndex < 60; frameIndex++) {
+  const output = new Float32Array(frameCount * 126);
+  for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) {
     const raw = rawFrames[frameIndex];
     if (!Array.isArray(raw) || raw.length !== 126) throw new Error("Khung dữ liệu không đủ 126 tọa độ.");
     for (const handOffset of [0, 63]) {
