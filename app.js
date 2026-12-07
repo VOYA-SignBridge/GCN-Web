@@ -1,7 +1,8 @@
 "use strict";
 
 import { loadLiteRt, loadAndCompile, Tensor } from "@litertjs/core";
-import { cameraCoverCrop, encodeCameraFrame, normalizeFrames } from "./preprocess.js";
+import { cameraCoverCrop, cameraFrameTransform, encodeCameraFrame, normalizeFrames } from "./preprocess.js";
+import { assignVideoHands, videoSampleTimes } from "./video-preprocess.js";
 
 const publicUrl = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, "")}`;
 const FRAME_COUNT = 60;
@@ -39,6 +40,8 @@ const runSelect = el("runSelect");
 const modelSelect = el("modelSelect");
 const cameraButton = el("cameraButton");
 const nextWordButton = el("nextWordButton");
+const videoFile = el("videoFile");
+const uploadButton = el("uploadButton");
 
 let models = [];
 let runs = [];
@@ -70,6 +73,10 @@ let activeHand = null;
 let soloSwitchCandidate = null;
 let soloSwitchStreak = 0;
 let wordPhase = "collecting";
+let uploadToken = 0;
+let uploadJob = null;
+let uploadedUrl = null;
+let uploadAbortController = null;
 
 function showError(message) {
   const box = el("errorMessage");
@@ -86,7 +93,7 @@ function clearError() {
 function setStatus(message, live = false) {
   el("statusText").textContent = message;
   el("statusDot").classList.toggle("live", live);
-  el("cameraPill").textContent = live ? "Đang nhận diện" : "Chưa bật";
+  el("cameraPill").textContent = live ? "Đang nhận diện" : uploadedUrl ? "Video đã tải" : "Chưa bật";
   el("cameraPill").classList.toggle("live", live);
 }
 
@@ -172,6 +179,7 @@ function selectRun(runId, preferredModel = null, preserveWindow = false) {
   }
   modelSelect.disabled = available.length === 0;
   if (!preserveWindow || modelSelect.value !== previousModel) {
+    cancelUpload();
     generation++;
     resetWindow();
     if (running) setStatus("Đã đổi phiên bản, đang thu lại 60 frame", true);
@@ -183,8 +191,10 @@ function selectRun(runId, preferredModel = null, preserveWindow = false) {
 async function loadSelectedModel() {
   const model = models.find((item) => item.id === modelSelect.value);
   if (!model || (activeModelId === model.id && activeModelHash === model.sha256)) return;
+  cancelUpload();
   const token = ++modelLoadToken;
   cameraButton.disabled = true;
+  uploadButton.disabled = true;
   activeModel = null;
   activeModelId = null;
   activeModelHash = null;
@@ -215,7 +225,8 @@ async function loadSelectedModel() {
     activeModelHash = model.sha256;
     activeLabels = labels;
     el("deviceName").textContent = "BROWSER · WASM";
-    cameraButton.disabled = false;
+    cameraButton.disabled = Boolean(uploadJob);
+    uploadButton.disabled = Boolean(uploadJob) || !videoFile.files?.length;
     if (running) { generation++; resetWindow(); }
     setStatus(running ? "Đang nhận diện trực tiếp" : "Sẵn sàng bật camera", running);
     if (new URLSearchParams(window.location.search).has("selftest")) {
@@ -233,6 +244,7 @@ async function loadSelectedModel() {
       activeModelHash = null;
       activeLabels = null;
       cameraButton.disabled = true;
+      uploadButton.disabled = true;
       showError(`Không tải được TFLite: ${error.message || error}`);
     }
   }
@@ -427,15 +439,15 @@ function showTopPredictions(top) {
   }));
 }
 
-function predictionsFromLogits(logits) {
-  if (logits.length !== activeLabels.length || !logits.every(Number.isFinite)) {
+function predictionsFromLogits(logits, labels = activeLabels) {
+  if (logits.length !== labels.length || !logits.every(Number.isFinite)) {
     throw new Error("TFLite trả về logits không hợp lệ.");
   }
   const maximum = Math.max(...logits);
   const exponents = Array.from(logits, (value) => Math.exp(value - maximum));
   const total = exponents.reduce((sum, value) => sum + value, 0);
   const top = exponents.map((value, index) => ({
-    label: activeLabels[index].label_original,
+    label: labels[index].label_original,
     confidence: value / total,
   })).sort((a, b) => b.confidence - a.confidence).slice(0, 3);
   return { label: top[0].label, confidence: top[0].confidence, top };
@@ -484,6 +496,181 @@ async function requestPrediction() {
     predicting = false;
     if (acceptsTwoHands() && wordPhase === "awaiting-clear" && noHandStreak >= NO_HAND_RESET_FRAMES) {
       readyForNextWord();
+    }
+  }
+}
+
+function cancelUpload() {
+  uploadToken++;
+  uploadAbortController?.abort();
+  if (uploadJob) el("uploadStatus").textContent = "Đã dừng phân tích video.";
+}
+
+function releaseUploadedVideo() {
+  if (!uploadedUrl) return;
+  video.pause();
+  video.removeAttribute("src");
+  video.load();
+  URL.revokeObjectURL(uploadedUrl);
+  uploadedUrl = null;
+  el("sourceTitle").textContent = "Góc nhìn trực tiếp";
+  el("cameraResolution").textContent = "—";
+  el("cameraPlaceholder").hidden = false;
+  video.parentElement.classList.remove("uploaded-video");
+  context.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+function waitForVideoEvent(eventName, action) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => finish(new Error(
+      "Trình duyệt không mở được video đúng hạn. Nếu đây là video ViSign dạng mp4v, hãy chuyển sang H.264 trước khi tải lên."
+    )), 15000);
+    function finish(error) {
+      clearTimeout(timer);
+      video.removeEventListener(eventName, success);
+      video.removeEventListener("error", failure);
+      if (error) reject(error);
+      else resolve();
+    }
+    function success() { finish(); }
+    function failure() {
+      const code = video.error?.code;
+      const detail = code === 4 || code === 3
+        ? "File .mp4 có thể dùng codec mp4v mà trình duyệt không hỗ trợ. Hãy chuyển video sang H.264 (yuv420p) rồi tải lại."
+        : "Trình duyệt không đọc được file video. Hãy kiểm tra file hoặc chuyển sang H.264 (yuv420p).";
+      finish(new Error(detail));
+    }
+    video.addEventListener(eventName, success);
+    video.addEventListener("error", failure);
+    try { action(); } catch (error) { finish(error); }
+  });
+}
+
+async function seekUploadedVideo(time) {
+  if (Math.abs(video.currentTime - time) >= 0.0001) {
+    await waitForVideoEvent("seeked", () => { video.currentTime = time; });
+  }
+  if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+    await waitForVideoEvent("loadeddata", () => {});
+  }
+}
+
+function drawUploadedHands(assigned, width, height) {
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  const { xScale, yScale, xOffset, yOffset } = cameraFrameTransform(width, height);
+  for (const [side, color] of [["left", "#55e2ca"], ["right", "#8db5ff"]]) {
+    if (!assigned[side]) continue;
+    drawHand(assigned[side].map((point) => ({
+      x: point.x * xScale + xOffset,
+      y: point.y * yScale + yOffset,
+    })), color);
+  }
+}
+
+async function analyzeUploadedVideo(file) {
+  const token = ++uploadToken;
+  const abortController = new AbortController();
+  uploadAbortController = abortController;
+  const modelId = modelSelect.value;
+  const model = activeModel;
+  const labels = activeLabels;
+  let detector = null;
+  uploadButton.disabled = true;
+  cameraButton.disabled = true;
+  clearError();
+  try {
+    if (!model || !labels) throw new Error("Hãy chờ model TFLite tải xong.");
+    if (typeof window.Hands !== "function") throw new Error("MediaPipe Hands chưa tải xong.");
+    if (running) await stopCamera();
+    releaseUploadedVideo();
+    generation++;
+    resetWindow();
+    video.autoplay = false;
+    uploadedUrl = URL.createObjectURL(file);
+    try {
+      await waitForVideoEvent("loadedmetadata", () => {
+        video.src = uploadedUrl;
+        video.load();
+      });
+    } catch (nativeError) {
+      if (token !== uploadToken) return;
+      releaseUploadedVideo();
+      el("uploadStatus").textContent = "Trình duyệt không đọc được codec; đang thử chuyển tự động...";
+      try {
+        const { convertVideoInBrowser } = await import("./video-convert.js");
+        const converted = await convertVideoInBrowser(file,
+          (message) => { if (token === uploadToken) el("uploadStatus").textContent = message; },
+          abortController.signal);
+        if (token !== uploadToken) return;
+        uploadedUrl = URL.createObjectURL(converted);
+        await waitForVideoEvent("loadedmetadata", () => {
+          video.src = uploadedUrl;
+          video.load();
+        });
+      } catch (conversionError) {
+        throw new Error(`Video gốc không đọc được (${nativeError.message}); tự chuyển codec thất bại: ${conversionError.message || conversionError}`);
+      }
+    }
+    video.pause();
+    const width = video.videoWidth;
+    const height = video.videoHeight;
+    const times = videoSampleTimes(video.duration, FRAME_COUNT);
+    if (!(width > 0 && height > 0)) throw new Error("Video không có kích thước khung hình hợp lệ.");
+    if (token !== uploadToken || modelId !== modelSelect.value) return;
+    canvas.width = CAMERA_IDEAL_WIDTH;
+    canvas.height = CAMERA_IDEAL_HEIGHT;
+    video.parentElement.classList.add("uploaded-video");
+    el("cameraPlaceholder").hidden = true;
+    el("sourceTitle").textContent = "Video đã tải lên";
+    el("cameraResolution").textContent = `${width} × ${height} → 16:9`;
+    setStatus("Đang trích xuất keypoint từ video...", true);
+    let latestResults = null;
+    detector = new window.Hands({ locateFile: (name) => publicUrl(`vendor/${name}`) });
+    detector.setOptions({ maxNumHands: 2, modelComplexity: 1, refineLandmarks: true,
+      minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    detector.onResults((results) => { latestResults = results; });
+    let detected = 0;
+    for (let index = 0; index < FRAME_COUNT; index++) {
+      if (token !== uploadToken || modelId !== modelSelect.value) return;
+      await seekUploadedVideo(times[index]);
+      latestResults = null;
+      await detector.send({ image: video });
+      if (!latestResults) throw new Error(`MediaPipe không trả về keypoint ở frame ${index + 1}.`);
+      const assigned = assignVideoHands(latestResults);
+      if (assigned.left || assigned.right) detected++;
+      frames.push(encodeCameraFrame(assigned, width, height));
+      drawUploadedHands(assigned, width, height);
+      updateProgress();
+      if (index % 5 === 4 || index === FRAME_COUNT - 1) {
+        el("uploadStatus").textContent = `Đang đọc ${index + 1}/60 mốc · thấy tay ${detected}/${index + 1}`;
+      }
+    }
+    if (token !== uploadToken || modelId !== modelSelect.value) return;
+    if (detected === 0) throw new Error("MediaPipe không tìm thấy tay trong video.");
+    setStatus("Đang chạy TFLite trên video...", true);
+    const logits = await inferLogits(model, normalizeFrames(frames));
+    if (token !== uploadToken || modelId !== modelSelect.value) return;
+    const prediction = predictionsFromLogits(logits, labels);
+    showTopPredictions(prediction.top);
+    if (prediction.confidence > DISPLAY_CONFIDENCE_THRESHOLD) showPrimaryPrediction(prediction);
+    else clearPrimaryPrediction();
+    const quality = detected < 36 ? " · dưới ngưỡng 36/60 frame có tay của tập train" : "";
+    el("uploadStatus").textContent = `Top 1: ${prediction.label} (${(prediction.confidence * 100).toFixed(1)}%) · thấy tay ${detected}/60${quality}`;
+    setStatus("Đã phân tích xong video", false);
+  } catch (error) {
+    if (token === uploadToken) {
+      showError(`Không phân tích được video: ${error.message || error}`);
+      el("uploadStatus").textContent = "Phân tích video chưa hoàn tất.";
+      setStatus("Chưa có kết quả video", false);
+    }
+  } finally {
+    if (uploadAbortController === abortController) uploadAbortController = null;
+    if (detector) {
+      try { await detector.close(); } catch { /* Ignore cleanup errors. */ }
+    }
+    if (token === uploadToken) {
+      uploadButton.disabled = !activeModel || !videoFile.files?.length;
+      cameraButton.disabled = !activeModel;
     }
   }
 }
@@ -625,6 +812,8 @@ async function startCamera() {
   cameraButton.disabled = true;
   setStatus("Đang yêu cầu quyền camera...");
   try {
+    releaseUploadedVideo();
+    video.autoplay = true;
     stream = await navigator.mediaDevices.getUserMedia({
       video: {
         width: { ideal: CAMERA_IDEAL_WIDTH },
@@ -682,6 +871,7 @@ async function stopCamera() {
 
 runSelect.addEventListener("change", () => selectRun(runSelect.value));
 modelSelect.addEventListener("change", () => {
+  cancelUpload();
   generation++;
   resetWindow();
   setModelMeta();
@@ -697,8 +887,27 @@ nextWordButton.addEventListener("click", () => {
   resetWindow();
   setStatus("Đang thu từ mới", true);
 });
-window.addEventListener("pagehide", () => { if (running) void stopCamera(); });
+videoFile.addEventListener("change", () => {
+  uploadButton.disabled = !activeModel || !videoFile.files?.length || Boolean(uploadJob);
+  el("uploadStatus").textContent = videoFile.files?.length
+    ? `Đã chọn: ${videoFile.files[0].name}` : "Chọn model và một file video để bắt đầu.";
+});
+uploadButton.addEventListener("click", () => {
+  const file = videoFile.files?.[0];
+  if (!file || !activeModel || uploadJob) return;
+  uploadJob = analyzeUploadedVideo(file).finally(() => {
+    uploadJob = null;
+    cameraButton.disabled = !activeModel;
+    uploadButton.disabled = !activeModel || !videoFile.files?.length;
+  });
+});
+window.addEventListener("pagehide", () => {
+  cancelUpload();
+  if (running) void stopCamera();
+  else releaseUploadedVideo();
+});
 cameraButton.disabled = true;
+uploadButton.disabled = true;
 if (typeof window.Hands !== "function") {
   showError("MediaPipe Hands chưa tải được từ gói VOYA. Kiểm tra đường dẫn /vendor/hands.js.");
 }

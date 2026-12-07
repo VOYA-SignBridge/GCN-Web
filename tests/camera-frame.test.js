@@ -31,7 +31,7 @@ test("portrait hand landmarks align with the 16:9 camera view", () => {
   const encoded = encodeCameraFrame(hand, width, height);
   close(encoded[0], point.x * transform.xScale + transform.xOffset);
   close(encoded[1], point.y * transform.yScale + transform.yOffset);
-  close(encoded[2], point.z);
+  close(encoded[2], point.z * transform.xScale);
   close(transform.xScale, 405 / 1280);
   close(transform.xOffset, 437 / 1280);
 });

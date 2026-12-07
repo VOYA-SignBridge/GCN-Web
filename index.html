@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#0c1825" />
     <title>VOYA Lab · Kiểm thử mô hình</title>
     <link rel="stylesheet" href="./app.css" />
+    <link rel="stylesheet" href="./video-upload.css" />
     <script src="./vendor/hands.js" defer></script>
     <script type="module" src="./app.js"></script>
   </head>
@@ -18,13 +19,13 @@
 
       <main>
         <div class="intro">
-          <div><p class="eyebrow">LIVE MODEL PREVIEW</p><h1>Thử nhận diện<br/><span>ký hiệu bằng camera</span></h1><p class="intro-copy">Chọn mô hình, bật camera và đưa tay vào khung hình. MediaPipe vẽ khung xương; TFLite suy luận ngay trong trình duyệt.</p></div>
+          <div><p class="eyebrow">LIVE MODEL PREVIEW</p><h1>Thử nhận diện<br/><span>ký hiệu bằng camera</span></h1><p class="intro-copy">Chọn mô hình, bật camera hoặc tải một video ký hiệu lên. MediaPipe vẽ khung xương; TFLite suy luận ngay trong trình duyệt.</p></div>
           <div class="intro-stat"><span>60</span><small>frame / cửa sổ suy luận</small></div>
         </div>
 
         <div class="workspace">
           <section class="camera-card" aria-label="Camera và khung xương bàn tay">
-            <div class="card-head"><div><span class="section-kicker">CAMERA · <span id="cameraResolution">—</span></span><h2>Góc nhìn trực tiếp</h2></div><span id="cameraPill" class="pill">Chưa bật</span></div>
+            <div class="card-head"><div><span class="section-kicker">HÌNH ẢNH · <span id="cameraResolution">—</span></span><h2 id="sourceTitle">Góc nhìn trực tiếp</h2></div><span id="cameraPill" class="pill">Chưa bật</span></div>
             <div class="camera-stage">
               <video id="camera" autoplay muted playsinline></video>
               <canvas id="skeleton"></canvas>
@@ -41,6 +42,11 @@
             <section class="panel-card progress-card"><div class="progress-heading"><span class="section-kicker">CỬA SỔ DỮ LIỆU</span><strong id="frameCount">0 / 60</strong></div><div class="progress-track"><div id="frameFill"></div></div><p id="captureGuidance">Chỉ nhận một tay cho bảng chữ cái. Đổi tay hoặc mô hình sẽ thu lại 60 frame; khi thấy hai tay, hệ thống chờ bạn đưa một tay ra khỏi khung hình.</p><button id="nextWordButton" class="primary-button" type="button" style="margin-top:16px" hidden>Thử từ tiếp theo</button></section>
           </aside>
         </div>
+        <section class="upload-card" aria-label="Thử nhận diện từ video">
+          <div><span class="section-kicker">THỬ BẰNG VIDEO</span><h2>Tải một video ký hiệu</h2><p>Chọn video chứa một từ. Web lấy 60 mốc đều trên toàn clip, giữ trọn khung hình và chạy cùng model TFLite đang chọn. Video ViSign dùng codec mp4v sẽ được tự chuyển sang H.264 ngay trên thiết bị nếu trình duyệt không đọc được.</p></div>
+          <div class="upload-controls"><input id="videoFile" type="file" accept="video/*" aria-label="Chọn video ký hiệu" /><button id="uploadButton" class="primary-button" type="button" disabled>Phân tích video</button></div>
+          <p id="uploadStatus" class="upload-status" role="status">Chọn model và một file video để bắt đầu.</p>
+        </section>
         <p id="errorMessage" class="error-message" role="alert" hidden></p>
       </main>
       <footer>VOYA Lab · MediaPipe Hands · 42 landmark hai tay · Camera và keypoint xử lý trên thiết bị của bạn</footer>

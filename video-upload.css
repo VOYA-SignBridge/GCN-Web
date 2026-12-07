@@ -1,0 +1,64 @@
+.camera-stage.uploaded-video video,
+.camera-stage.uploaded-video canvas {
+  transform: none;
+}
+
+.camera-stage.uploaded-video video {
+  object-fit: contain;
+}
+
+.upload-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 390px);
+  gap: 18px 28px;
+  margin-top: 20px;
+  padding: 23px 25px;
+  background: #101e2b;
+  border: 1px solid #2b4051;
+  border-radius: 18px;
+}
+
+.upload-card h2 {
+  margin: 8px 0;
+  font-size: 21px;
+}
+
+.upload-card p {
+  margin: 0;
+  color: #94adba;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.upload-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.upload-controls input {
+  width: 100%;
+  min-width: 0;
+  color: #c9e7e1;
+  font: inherit;
+  font-size: 13px;
+}
+
+.upload-controls .primary-button {
+  flex-shrink: 0;
+}
+
+.upload-card .upload-status {
+  grid-column: 1 / -1;
+  color: #a9d9d1;
+}
+
+@media (max-width: 900px) {
+  .upload-card { grid-template-columns: 1fr; }
+  .upload-card .upload-status { grid-column: 1; }
+}
+
+@media (max-width: 580px) {
+  .upload-card { padding: 19px; }
+  .upload-controls { flex-direction: column; align-items: stretch; }
+}

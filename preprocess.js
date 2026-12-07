@@ -42,8 +42,9 @@ export function encodeCameraFrame(assigned, width, height) {
       const base = offset + index * 3;
       vector[base] = Number.isFinite(point.x) ? point.x * xScale + xOffset : 0;
       vector[base + 1] = Number.isFinite(point.y) ? point.y * yScale + yOffset : 0;
-      // Keep z unchanged, as in the ViSign extractor and VOYA's raw MediaPipe features.
-      vector[base + 2] = Number.isFinite(point.z) ? point.z : 0;
+      // The ViSign extractor scales raw z with the letterbox image scale.
+      // hands126_v1 leaves this scaled z untouched during normalization.
+      vector[base + 2] = Number.isFinite(point.z) ? point.z * xScale : 0;
     }
   }
   return Array.from(vector);

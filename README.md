@@ -4,7 +4,7 @@ Web tĩnh để thử các model TFLite bằng camera. MediaPipe trích xuất k
 
 ## Cấu trúc
 
-- `index.html`, `app.js`, `app.css`, `preprocess.js`: giao diện và tiền xử lý.
+- `index.html`, `app.js`, `app.css`, `preprocess.js`, `video-preprocess.js`, `video-upload.css`: giao diện và tiền xử lý.
 - `public/models/`: `catalog.json` và các bộ `model.tflite`, `labels.json`, `model_info.json`.
 - `public/vendor/`: MediaPipe Hands; `public/litert-wasm/`: LiteRT Wasm.
 - `.github/workflows/deploy.yml`: build và triển khai GitHub Pages từ nhánh `main`.
@@ -32,5 +32,9 @@ npm run dev
 ```
 
 Mở `http://127.0.0.1:8768`. Chế độ `?selftest=1` thử một lượt suy luận TFLite không cần camera. Camera cần HTTPS hoặc localhost và quyền truy cập của người dùng.
+
+Để thử một video chứa một từ, chọn model rồi chọn file ở mục **Thử bằng video** và bấm **Phân tích video**. Trình duyệt lấy 60 mốc đều trên toàn clip, nhận diện tối đa hai tay và hiển thị top 3. Video không rời thiết bị. Video upload dùng MediaPipe Hands của web; số liệu test trong `metrics.json` được tính trên keypoint đã trích xuất bằng MediaPipe Tasks và model TensorFlow trước bước xuất TFLite, nên không phản ánh trực tiếp chất lượng camera/web.
+
+Một số file `.mp4` của ViSign dùng codec `mp4v` mà trình duyệt không giải mã được. Web sẽ tự tải FFmpeg WebAssembly (~32 MB) khi gặp file như vậy, chuyển sang H.264 ngay trên thiết bị, rồi tiếp tục nhận diện. Điện thoại có thể mất thêm thời gian hoặc không đủ bộ nhớ cho video lớn; giới hạn tự chuyển là 128 MB.
 
 Sau khi train model mới trong thư mục Lab bên cạnh, chạy `python sync_tflite_web.py` từ `Lab/CTR-GCN` để cập nhật `public/models/`, rồi commit các file model mới vào repo web.

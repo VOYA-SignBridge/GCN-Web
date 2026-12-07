@@ -1,0 +1,31 @@
+// ViSign extraction samples 60 evenly spaced frames over the complete clip.
+// Browser video exposes timestamps rather than frame indices, so these times
+// approximate the extractor's linspace(0, frame_count - 1, 60).
+export function videoSampleTimes(duration, count = 60) {
+  if (!Number.isFinite(duration) || duration <= 0 || !Number.isInteger(count) || count < 2) {
+    throw new Error("Video cần có thời lượng hợp lệ.");
+  }
+  const last = Math.max(0, duration - Math.min(0.001, duration / 1000));
+  return Array.from({ length: count }, (_, index) => last * index / (count - 1));
+}
+
+// Match the extraction code: use MediaPipe's handedness for each frame,
+// reversing its camera-perspective label and keeping the strongest detection
+// when both detections claim the same side.
+export function assignVideoHands(results) {
+  const assigned = {};
+  const scores = {};
+  const landmarks = results.multiHandLandmarks || [];
+  const handedness = results.multiHandedness || [];
+  landmarks.forEach((points, index) => {
+    if (points?.length !== 21) return;
+    const side = { Left: "right", Right: "left" }[handedness[index]?.label];
+    if (!side) return;
+    const score = handedness[index]?.score ?? 0;
+    if (scores[side] === undefined || score > scores[side]) {
+      assigned[side] = points;
+      scores[side] = score;
+    }
+  });
+  return assigned;
+}
