@@ -585,8 +585,8 @@ async function seekUploadedVideo(time) {
   }
 }
 
-function drawLetterboxedHands(assigned, width, height) {
-  context.clearRect(0, 0, canvas.width, canvas.height);
+function drawLetterboxedHands(assigned, width, height, clear = true) {
+  if (clear) context.clearRect(0, 0, canvas.width, canvas.height);
   const { xScale, yScale, xOffset, yOffset } = cameraFrameTransform(width, height);
   for (const [side, color] of [["left", "#55e2ca"], ["right", "#8db5ff"]]) {
     if (!assigned[side]) continue;
@@ -595,6 +595,14 @@ function drawLetterboxedHands(assigned, width, height) {
       y: point.y * yScale + yOffset,
     })), color);
   }
+}
+
+function drawTaskCameraFrame() {
+  const { xScale, yScale, xOffset, yOffset } = cameraFrameTransform(sourceWidth, sourceHeight);
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(cameraFrame,
+    xOffset * canvas.width, yOffset * canvas.height,
+    xScale * canvas.width, yScale * canvas.height);
 }
 
 async function analyzeUploadedVideo(file) {
@@ -704,7 +712,8 @@ async function analyzeUploadedVideo(file) {
 function onResults(results) {
   if (!running) return;
   syncCameraGeometry();
-  context.clearRect(0, 0, canvas.width, canvas.height);
+  if (cameraUsesTasks) drawTaskCameraFrame();
+  else context.clearRect(0, 0, canvas.width, canvas.height);
   const assigned = cameraUsesTasks ? assignVideoHands(results) : assignHands(results);
   const detected = (cameraUsesTasks ? results.landmarks : results.multiHandLandmarks || [])
     || [];
@@ -732,7 +741,7 @@ function onResults(results) {
   noHandStreak = 0;
   if (!assigned.left && !assigned.right) {
     if (cameraUsesTasks) {
-      drawLetterboxedHands({ left: validHands[0] }, sourceWidth, sourceHeight);
+      drawLetterboxedHands({ left: validHands[0] }, sourceWidth, sourceHeight, false);
     } else {
       validHands.forEach((points) => drawHand(points, "#a9b9c7"));
     }
@@ -749,7 +758,7 @@ function onResults(results) {
     return;
   }
   ambiguousHandStreak = 0;
-  if (cameraUsesTasks) drawLetterboxedHands(assigned, sourceWidth, sourceHeight);
+  if (cameraUsesTasks) drawLetterboxedHands(assigned, sourceWidth, sourceHeight, false);
   else {
     drawHand(assigned.left, "#55e2ca");
     drawHand(assigned.right, "#8db5ff");
@@ -812,8 +821,9 @@ async function cameraLoop(timestamp) {
   try {
     syncCameraGeometry();
     if (cameraUsesTasks) {
-      // ViSign train detects on the full native frame, then letterboxes landmarks.
-      onResults(hands.detect(video));
+      // Detection and display share this exact native frame, avoiding overlay lag.
+      cameraFrameContext.drawImage(video, 0, 0, sourceWidth, sourceHeight);
+      onResults(hands.detect(cameraFrame));
     } else {
       // Preserve the VOYA alphabet camera's centered 16:9 cover crop.
       const crop = cameraCoverCrop(sourceWidth, sourceHeight,
@@ -838,6 +848,10 @@ function syncCameraGeometry() {
   if (sourceWidth !== width || sourceHeight !== height) {
     sourceWidth = width;
     sourceHeight = height;
+    if (cameraUsesTasks) {
+      cameraFrame.width = width;
+      cameraFrame.height = height;
+    }
     if (running) {
       generation++;
       resetWindow();
@@ -886,6 +900,8 @@ async function startCamera() {
       hands.onResults(onResults);
     }
     cameraUsesTasks = useTasks;
+    cameraFrame.width = useTasks ? sourceWidth : CAMERA_IDEAL_WIDTH;
+    cameraFrame.height = useTasks ? sourceHeight : CAMERA_IDEAL_HEIGHT;
     video.parentElement.classList.toggle("native-letterbox", useTasks);
     running = true;
     generation++;

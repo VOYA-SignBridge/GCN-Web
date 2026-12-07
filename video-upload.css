@@ -9,6 +9,7 @@
 
 .camera-stage.native-letterbox video {
   object-fit: contain;
+  visibility: hidden;
 }
 
 .upload-card {
