@@ -1,0 +1,21 @@
+{
+  "preset": "visign_hd_gcn",
+  "architecture": "hd_gcn",
+  "scope": "visign",
+  "split_mode": "sample",
+  "split_seed": 42,
+  "normalization_version": "hands126_v1",
+  "input_shape": [
+    1,
+    60,
+    126
+  ],
+  "input_dtype": "float32",
+  "output": "logits; apply softmax for display confidence",
+  "best_epoch": 38,
+  "test_accuracy": 0.8053097345132744,
+  "test_macro_f1_supported": 0.672590989257656,
+  "training_device": "GPU",
+  "tflite_sha256": "0a85d8f3b483db77983e467ca53fbc6a931a32736710528cbccc7f3dca1b96cb",
+  "tflite_max_abs_logit_error": 9.5367431640625e-06
+}

@@ -1,6 +1,16 @@
 {
   "runs": [
     {
+      "id": "tflite_20261206T205639Z_visign_ctr_gcn",
+      "title": "20261206T205639Z_visign_ctr_gcn",
+      "scope": "visign"
+    },
+    {
+      "id": "tflite_20261206T194834Z_visign_hd_gcn",
+      "title": "20261206T194834Z_visign_hd_gcn",
+      "scope": "visign"
+    },
+    {
       "id": "tflite_20261206T160419Z_alphabet_disjoint_suite_external",
       "title": "20261206T160419Z_alphabet_disjoint_suite_external",
       "scope": "alphabet"
@@ -42,6 +52,42 @@
     }
   ],
   "models": [
+    {
+      "id": "tflite_20261206T205639Z_visign_ctr_gcn",
+      "run_id": "tflite_20261206T205639Z_visign_ctr_gcn",
+      "title": "ctr_gcn",
+      "scope": "visign",
+      "split_mode": "sample",
+      "classes": 99,
+      "feature_mode": "xyz",
+      "best_epoch": 35,
+      "test_accuracy": 0.7743362831858407,
+      "test_macro_f1_supported": 0.6183581850248516,
+      "sha256": "2f071658a03d14432b9a0d1da3139d822b923fe1856579a308d3f944c30ad02e",
+      "val_classes_with_support": 99,
+      "test_classes_with_support": 99,
+      "model_url": "/models/tflite_20261206T205639Z_visign_ctr_gcn/model.tflite",
+      "labels_url": "/models/tflite_20261206T205639Z_visign_ctr_gcn/labels.json",
+      "info_url": "/models/tflite_20261206T205639Z_visign_ctr_gcn/model_info.json"
+    },
+    {
+      "id": "tflite_20261206T194834Z_visign_hd_gcn",
+      "run_id": "tflite_20261206T194834Z_visign_hd_gcn",
+      "title": "hd_gcn",
+      "scope": "visign",
+      "split_mode": "sample",
+      "classes": 99,
+      "feature_mode": "xyz",
+      "best_epoch": 38,
+      "test_accuracy": 0.8053097345132744,
+      "test_macro_f1_supported": 0.672590989257656,
+      "sha256": "0a85d8f3b483db77983e467ca53fbc6a931a32736710528cbccc7f3dca1b96cb",
+      "val_classes_with_support": 99,
+      "test_classes_with_support": 99,
+      "model_url": "/models/tflite_20261206T194834Z_visign_hd_gcn/model.tflite",
+      "labels_url": "/models/tflite_20261206T194834Z_visign_hd_gcn/labels.json",
+      "info_url": "/models/tflite_20261206T194834Z_visign_hd_gcn/model_info.json"
+    },
     {
       "id": "tflite_20261206T160419Z_alphabet_disjoint_suite_external/alphabet_disjoint_voya_handgcn",
       "run_id": "tflite_20261206T160419Z_alphabet_disjoint_suite_external",
@@ -223,5 +269,5 @@
       "info_url": "/models/tflite_20261205T174655Z_suite/alphabet_mixed_voya_handgcn/model_info.json"
     }
   ],
-  "default_run": "tflite_20261206T160419Z_alphabet_disjoint_suite_external"
+  "default_run": "tflite_20261206T205639Z_visign_ctr_gcn"
 }

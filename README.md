@@ -1,11 +1,11 @@
 # VOYA Lab Web
 
-Web tĩnh để thử 7 model TFLite bằng camera. MediaPipe trích xuất keypoint, LiteRT chạy suy luận trong trình duyệt; không cần backend và không gửi video lên server.
+Web tĩnh để thử các model TFLite bằng camera. MediaPipe trích xuất keypoint, LiteRT chạy suy luận trong trình duyệt; không cần backend và không gửi video lên server.
 
 ## Cấu trúc
 
 - `index.html`, `app.js`, `app.css`, `preprocess.js`: giao diện và tiền xử lý.
-- `public/models/`: `catalog.json` và 7 bộ `model.tflite`, `labels.json`, `model_info.json`.
+- `public/models/`: `catalog.json` và các bộ `model.tflite`, `labels.json`, `model_info.json`.
 - `public/vendor/`: MediaPipe Hands; `public/litert-wasm/`: LiteRT Wasm.
 - `.github/workflows/deploy.yml`: build và triển khai GitHub Pages từ nhánh `main`.
 
