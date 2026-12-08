@@ -3,6 +3,27 @@ import { cameraFrameTransform, normalizeFrames } from "./preprocess.js";
 export const POSE_VERSION = "upper_body8_shoulder_relative_xy_visibility_v1";
 const JOINTS = [11, 12, 13, 14, 15, 16, 23, 24];
 
+// Keep the overlay in the same letterboxed 16:9 coordinate space as hands.
+// Null points are not drawn when MediaPipe marks a joint as unreliable.
+export function poseOverlayPoints(result, width, height) {
+  const landmarks = result?.landmarks?.[0];
+  if (!landmarks || landmarks.length < 25) return [];
+  const left = landmarks[11], right = landmarks[12];
+  if (Math.min(left.visibility, right.visibility) < 0.5) return [];
+  const { xScale, yScale, xOffset, yOffset } = cameraFrameTransform(width, height);
+  const span = Math.abs(left.x - right.x) * xScale;
+  if (!Number.isFinite(span) || span < 0.02) return [];
+  return JOINTS.map((index) => {
+    const point = landmarks[index];
+    if (!(point.visibility >= 0.5) || ![point.x, point.y, point.visibility].every(Number.isFinite)) {
+      return null;
+    }
+    const x = xOffset + point.x * xScale;
+    const y = yOffset + point.y * yScale;
+    return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null;
+  });
+}
+
 export function encodePoseFrame(result, width, height) {
   const out = new Float32Array(24);
   const landmarks = result?.landmarks?.[0];

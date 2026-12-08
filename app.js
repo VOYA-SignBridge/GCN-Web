@@ -5,7 +5,7 @@ import { cameraCoverCrop, cameraFrameTransform, encodeCameraFrame, normalizeFram
 import { assignVideoHands, createAnchoredHandAssigner, nearestResampleFrames, videoSampleTimes } from "./video-preprocess.js";
 import { createTasksHandDetector } from "./hand-detector.js";
 import { createTasksPoseDetector } from "./pose-detector.js";
-import { encodePoseFrame, normalizePoseFrames, POSE_VERSION } from "./pose-preprocess.js";
+import { encodePoseFrame, normalizePoseFrames, poseOverlayPoints, POSE_VERSION } from "./pose-preprocess.js";
 import { appendViSign32Observation, countViSign32Detected } from "./capture-window.js";
 
 const publicUrl = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, "")}`;
@@ -493,6 +493,33 @@ function drawHand(points, color) {
   }
 }
 
+function drawPose(result, width, height) {
+  const points = poseOverlayPoints(result, width, height);
+  if (!points.length) return;
+  const links = [[0, 1], [0, 2], [2, 4], [1, 3], [3, 5], [0, 6], [1, 7], [6, 7]];
+  context.save();
+  context.strokeStyle = "#ffca73";
+  context.fillStyle = "#fff3d8";
+  context.lineWidth = Math.max(2.5, canvas.width / 300);
+  context.lineCap = "round";
+  for (const [start, end] of links) {
+    if (!points[start] || !points[end]) continue;
+    context.beginPath();
+    context.moveTo(points[start].x * canvas.width, points[start].y * canvas.height);
+    context.lineTo(points[end].x * canvas.width, points[end].y * canvas.height);
+    context.stroke();
+  }
+  for (const point of points) {
+    if (!point) continue;
+    context.beginPath();
+    context.arc(point.x * canvas.width, point.y * canvas.height,
+      Math.max(4, canvas.width / 210), 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+  }
+  context.restore();
+}
+
 function showPrimaryPrediction(data) {
   const confidence = Math.max(0, Math.min(1, data.confidence));
   const percent = `${(confidence * 100).toFixed(1)}%`;
@@ -741,8 +768,11 @@ async function analyzeUploadedVideo(file) {
         ? anchoredAssigner(result, times[index] * 1000) : assignVideoHands(result);
       if (assigned.left || assigned.right) detected++;
       const hand = encodeCameraFrame(assigned, width, height);
-      frames.push(poseDetector ? hand.concat(encodePoseFrame(poseDetector.detect(video), width, height)) : hand);
-      drawLetterboxedHands(assigned, width, height);
+      const poseResults = poseDetector ? poseDetector.detect(video) : null;
+      frames.push(poseResults ? hand.concat(encodePoseFrame(poseResults, width, height)) : hand);
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      if (poseResults) drawPose(poseResults, width, height);
+      drawLetterboxedHands(assigned, width, height, false);
       updateProgress(inputFrames);
       if (index % 5 === 4 || index === inputFrames - 1) {
         el("uploadStatus").textContent = `Đang đọc ${index + 1}/${inputFrames} mốc · thấy tay ${detected}/${index + 1}`;
@@ -797,6 +827,7 @@ function onResults(results, poseResults = null) {
   const validHands = detected
     .filter((points) => points?.length === 21);
   const hasHand = validHands.length > 0;
+  if (poses && poseResults) drawPose(poseResults, sourceWidth, sourceHeight);
   if (isViSign32()) {
     if (assigned.left || assigned.right) {
       drawLetterboxedHands(assigned, sourceWidth, sourceHeight, false);
