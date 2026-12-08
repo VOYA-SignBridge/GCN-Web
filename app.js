@@ -2,7 +2,7 @@
 
 import { loadLiteRt, loadAndCompile, Tensor } from "@litertjs/core";
 import { cameraCoverCrop, cameraFrameTransform, encodeCameraFrame, normalizeFrames } from "./preprocess.js";
-import { assignVideoHands, nearestResampleFrames, videoSampleTimes } from "./video-preprocess.js";
+import { assignVideoHands, createAnchoredHandAssigner, nearestResampleFrames, videoSampleTimes } from "./video-preprocess.js";
 import { createTasksHandDetector } from "./hand-detector.js";
 
 const publicUrl = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, "")}`;
@@ -22,6 +22,7 @@ const HAND_MATCH_RADIUS = 0.28;
 const HAND_SOLO_RADIUS = 0.55;
 const HAND_ANCHOR_MAX_AGE_MS = 400;
 const HAND_AMBIGUITY_MARGIN = 0.015;
+const ANCHORED_HAND_ASSIGNMENT = "voya_wrist_anchor_400ms_v1";
 const HAND_CHAINS = [
   [0, 1, 2, 3, 4],
   [0, 5, 6, 7, 8],
@@ -56,6 +57,7 @@ let activeModelId = null;
 let activeModelHash = null;
 let activeLabels = null;
 let activeInputFrames = FRAME_COUNT;
+let activeHandAssignment = "per_frame_mediapipe_handedness";
 let modelLoadToken = 0;
 let hands = null;
 let cameraUsesTasks = false;
@@ -73,6 +75,7 @@ let noHandStreak = 0;
 let ambiguousHandStreak = 0;
 let frames = [];
 let anchors = {};
+let cameraAnchoredAssigner = createAnchoredHandAssigner();
 let activeHand = null;
 let soloSwitchCandidate = null;
 let soloSwitchStreak = 0;
@@ -119,6 +122,7 @@ function clearPrediction(message = "Đưa tay vào camera để xem kết quả.
 function resetWindow({ preservePrediction = false } = {}) {
   frames = [];
   anchors = {};
+  cameraAnchoredAssigner = createAnchoredHandAssigner();
   activeHand = null;
   soloSwitchCandidate = null;
   soloSwitchStreak = 0;
@@ -173,7 +177,8 @@ function setModelMeta() {
   const valCoverage = model.val_classes_with_support == null ? "" : ` · val ${model.val_classes_with_support}/${model.classes} nhãn`;
   const testCoverage = model.test_classes_with_support == null ? "" : ` · test ${model.test_classes_with_support}/${model.classes} nhãn`;
   const checkpoint = Number.isInteger(model.best_epoch) ? `Checkpoint epoch ${model.best_epoch}` : "Checkpoint VOYA gốc";
-  el("modelMeta").textContent = `${checkpoint} · ${selectedInputFrames()} frame · ${model.classes} nhãn${score}${valCoverage}${testCoverage}`;
+  const assignment = model.hand_assignment === ANCHORED_HAND_ASSIGNMENT ? " · neo cổ tay 400 ms" : "";
+  el("modelMeta").textContent = `${checkpoint} · ${selectedInputFrames()} frame · ${model.classes} nhãn${assignment}${score}${valCoverage}${testCoverage}`;
   const scope = selectedScope();
   const split = scope === "visign" ? "ViSign · từ vựng · chia theo clip"
     : scope === "multivsl" ? "Multi-VSL · từ vựng"
@@ -218,6 +223,7 @@ async function loadSelectedModel() {
   activeModelHash = null;
   activeLabels = null;
   activeInputFrames = FRAME_COUNT;
+  activeHandAssignment = "per_frame_mediapipe_handedness";
   setStatus("Đang tải mô hình TFLite...");
   try {
     runtimePromise ||= loadLiteRt(publicUrl("litert-wasm/"));
@@ -228,8 +234,12 @@ async function loadSelectedModel() {
     if (!labelsResponse.ok || !infoResponse.ok) throw new Error("Không tải được nhãn hoặc cấu hình mô hình.");
     const [labels, info] = await Promise.all([labelsResponse.json(), infoResponse.json()]);
     const inputFrames = info.input_shape?.[1];
+    const handAssignment = info.hand_assignment || "per_frame_mediapipe_handedness";
     if (!Array.isArray(labels) || labels.length !== model.classes
         || info.normalization_version !== "hands126_v1"
+        || !["per_frame_mediapipe_handedness", ANCHORED_HAND_ASSIGNMENT].includes(handAssignment)
+        || (handAssignment === ANCHORED_HAND_ASSIGNMENT && (inputFrames !== 32 || info.scope !== "visign"))
+        || (model.hand_assignment && model.hand_assignment !== handAssignment)
         || ![32, 60].includes(inputFrames)
         || JSON.stringify(info.input_shape) !== JSON.stringify([1, inputFrames, 126])
         || (inputFrames === 32 && (info.scope !== "visign"
@@ -249,6 +259,7 @@ async function loadSelectedModel() {
     activeModelHash = model.sha256;
     activeLabels = labels;
     activeInputFrames = inputFrames;
+    activeHandAssignment = handAssignment;
     el("deviceName").textContent = "BROWSER · WASM";
     cameraButton.disabled = Boolean(uploadJob);
     uploadButton.disabled = Boolean(uploadJob) || !videoFile.files?.length;
@@ -613,6 +624,8 @@ async function analyzeUploadedVideo(file) {
   const model = activeModel;
   const labels = activeLabels;
   const inputFrames = activeInputFrames;
+  const handAssignment = activeHandAssignment;
+  const anchoredAssigner = createAnchoredHandAssigner();
   let detector = null;
   uploadButton.disabled = true;
   cameraButton.disabled = true;
@@ -668,7 +681,8 @@ async function analyzeUploadedVideo(file) {
       if (token !== uploadToken || modelId !== modelSelect.value) return;
       await seekUploadedVideo(times[index]);
       const result = detector.detect(video);
-      const assigned = assignVideoHands(result);
+      const assigned = handAssignment === ANCHORED_HAND_ASSIGNMENT
+        ? anchoredAssigner(result, times[index] * 1000) : assignVideoHands(result);
       if (assigned.left || assigned.right) detected++;
       frames.push(encodeCameraFrame(assigned, width, height));
       drawLetterboxedHands(assigned, width, height);
@@ -714,7 +728,10 @@ function onResults(results) {
   syncCameraGeometry();
   if (cameraUsesTasks) drawTaskCameraFrame();
   else context.clearRect(0, 0, canvas.width, canvas.height);
-  const assigned = cameraUsesTasks ? assignVideoHands(results) : assignHands(results);
+  const assigned = cameraUsesTasks
+    ? activeHandAssignment === ANCHORED_HAND_ASSIGNMENT
+      ? cameraAnchoredAssigner(results, performance.now()) : assignVideoHands(results)
+    : assignHands(results);
   const detected = (cameraUsesTasks ? results.landmarks : results.multiHandLandmarks || [])
     || [];
   const validHands = detected

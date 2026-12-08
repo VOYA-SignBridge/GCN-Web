@@ -1,6 +1,11 @@
 {
   "runs": [
     {
+      "id": "tflite_20261207T193642Z_visign32_suite",
+      "title": "20261207T193642Z_visign32_suite",
+      "scope": "visign"
+    },
+    {
       "id": "tflite_20261207T094716Z_visign32_suite",
       "title": "20261207T094716Z_visign32_suite",
       "scope": "visign"
@@ -58,11 +63,84 @@
   ],
   "models": [
     {
+      "id": "tflite_20261207T193642Z_visign32_suite/visign32_voya_handgcn",
+      "run_id": "tflite_20261207T193642Z_visign32_suite",
+      "title": "voya_handgcn",
+      "scope": "visign",
+      "split_mode": "sample",
+      "hand_assignment": "voya_wrist_anchor_400ms_v1",
+      "classes": 99,
+      "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        32,
+        126
+      ],
+      "best_epoch": 53,
+      "test_accuracy": 0.668141592920354,
+      "test_macro_f1_supported": 0.5327933009751191,
+      "sha256": "2b8dc9ae28158ed1c74421b0705ae3a90ed5480b3d758a5096e57b729a39707f",
+      "val_classes_with_support": 99,
+      "test_classes_with_support": 99,
+      "model_url": "/models/tflite_20261207T193642Z_visign32_suite/visign32_voya_handgcn/model.tflite",
+      "labels_url": "/models/tflite_20261207T193642Z_visign32_suite/visign32_voya_handgcn/labels.json",
+      "info_url": "/models/tflite_20261207T193642Z_visign32_suite/visign32_voya_handgcn/model_info.json"
+    },
+    {
+      "id": "tflite_20261207T193642Z_visign32_suite/visign32_hd_gcn",
+      "run_id": "tflite_20261207T193642Z_visign32_suite",
+      "title": "hd_gcn",
+      "scope": "visign",
+      "split_mode": "sample",
+      "hand_assignment": "voya_wrist_anchor_400ms_v1",
+      "classes": 99,
+      "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        32,
+        126
+      ],
+      "best_epoch": 39,
+      "test_accuracy": 0.7743362831858407,
+      "test_macro_f1_supported": 0.6269309254157739,
+      "sha256": "e87c2dcbedac26e13cec2e005b8ef026c1a208ba64cbc76c477936d76f121fb9",
+      "val_classes_with_support": 99,
+      "test_classes_with_support": 99,
+      "model_url": "/models/tflite_20261207T193642Z_visign32_suite/visign32_hd_gcn/model.tflite",
+      "labels_url": "/models/tflite_20261207T193642Z_visign32_suite/visign32_hd_gcn/labels.json",
+      "info_url": "/models/tflite_20261207T193642Z_visign32_suite/visign32_hd_gcn/model_info.json"
+    },
+    {
+      "id": "tflite_20261207T193642Z_visign32_suite/visign32_ctr_gcn",
+      "run_id": "tflite_20261207T193642Z_visign32_suite",
+      "title": "ctr_gcn",
+      "scope": "visign",
+      "split_mode": "sample",
+      "hand_assignment": "voya_wrist_anchor_400ms_v1",
+      "classes": 99,
+      "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        32,
+        126
+      ],
+      "best_epoch": 56,
+      "test_accuracy": 0.7654867256637168,
+      "test_macro_f1_supported": 0.6384078884078884,
+      "sha256": "b3ffcfdf7f0739e643af0667a9b0965847b18e2dde6138ac82e2b9c0ce7a2684",
+      "val_classes_with_support": 99,
+      "test_classes_with_support": 99,
+      "model_url": "/models/tflite_20261207T193642Z_visign32_suite/visign32_ctr_gcn/model.tflite",
+      "labels_url": "/models/tflite_20261207T193642Z_visign32_suite/visign32_ctr_gcn/labels.json",
+      "info_url": "/models/tflite_20261207T193642Z_visign32_suite/visign32_ctr_gcn/model_info.json"
+    },
+    {
       "id": "tflite_20261207T094716Z_visign32_suite/visign32_voya_handgcn",
       "run_id": "tflite_20261207T094716Z_visign32_suite",
       "title": "voya_handgcn",
       "scope": "visign",
       "split_mode": "sample",
+      "hand_assignment": "per_frame_mediapipe_handedness",
       "classes": 99,
       "feature_mode": "xyz",
       "input_shape": [
@@ -86,6 +164,7 @@
       "title": "hd_gcn",
       "scope": "visign",
       "split_mode": "sample",
+      "hand_assignment": "per_frame_mediapipe_handedness",
       "classes": 99,
       "feature_mode": "xyz",
       "input_shape": [
@@ -109,6 +188,7 @@
       "title": "ctr_gcn",
       "scope": "visign",
       "split_mode": "sample",
+      "hand_assignment": "per_frame_mediapipe_handedness",
       "classes": 99,
       "feature_mode": "xyz",
       "input_shape": [
@@ -132,6 +212,7 @@
       "title": "ctr_gcn",
       "scope": "visign",
       "split_mode": "sample",
+      "hand_assignment": "per_frame_mediapipe_handedness",
       "classes": 99,
       "feature_mode": "xyz",
       "input_shape": [
@@ -155,6 +236,7 @@
       "title": "hd_gcn",
       "scope": "visign",
       "split_mode": "sample",
+      "hand_assignment": "per_frame_mediapipe_handedness",
       "classes": 99,
       "feature_mode": "xyz",
       "input_shape": [
@@ -178,6 +260,7 @@
       "title": "voya_handgcn",
       "scope": "alphabet",
       "split_mode": "signer-disjoint",
+      "hand_assignment": "per_frame_mediapipe_handedness",
       "classes": 30,
       "feature_mode": "xyz",
       "input_shape": [
@@ -201,6 +284,7 @@
       "title": "hd_gcn",
       "scope": "alphabet",
       "split_mode": "signer-disjoint",
+      "hand_assignment": "per_frame_mediapipe_handedness",
       "classes": 30,
       "feature_mode": "xyz",
       "input_shape": [
@@ -224,6 +308,7 @@
       "title": "ctr_gcn",
       "scope": "alphabet",
       "split_mode": "signer-disjoint",
+      "hand_assignment": "per_frame_mediapipe_handedness",
       "classes": 30,
       "feature_mode": "xyz",
       "input_shape": [
@@ -247,6 +332,7 @@
       "title": "voya_handgcn",
       "scope": "visign",
       "split_mode": "sample",
+      "hand_assignment": "per_frame_mediapipe_handedness",
       "classes": 99,
       "feature_mode": "xyz",
       "input_shape": [
@@ -270,6 +356,7 @@
       "title": "ctr_gcn",
       "scope": "alphabet",
       "split_mode": "signer-disjoint",
+      "hand_assignment": "per_frame_mediapipe_handedness",
       "classes": 30,
       "feature_mode": "xyz",
       "input_shape": [
@@ -293,6 +380,7 @@
       "title": "hd_gcn",
       "scope": "alphabet",
       "split_mode": "signer-disjoint",
+      "hand_assignment": "per_frame_mediapipe_handedness",
       "classes": 30,
       "feature_mode": "xyz",
       "input_shape": [
@@ -316,6 +404,7 @@
       "title": "voya_handgcn",
       "scope": "alphabet",
       "split_mode": "signer-disjoint",
+      "hand_assignment": "per_frame_mediapipe_handedness",
       "classes": 30,
       "feature_mode": "xyz",
       "input_shape": [
@@ -339,6 +428,7 @@
       "title": "ctr_gcn",
       "scope": "alphabet",
       "split_mode": "sample",
+      "hand_assignment": "per_frame_mediapipe_handedness",
       "classes": 30,
       "feature_mode": "xyz",
       "input_shape": [
@@ -362,6 +452,7 @@
       "title": "hd_gcn",
       "scope": "alphabet",
       "split_mode": "sample",
+      "hand_assignment": "per_frame_mediapipe_handedness",
       "classes": 30,
       "feature_mode": "xyz",
       "input_shape": [
@@ -385,6 +476,7 @@
       "title": "voya_handgcn",
       "scope": "alphabet",
       "split_mode": "sample",
+      "hand_assignment": "per_frame_mediapipe_handedness",
       "classes": 30,
       "feature_mode": "xyz",
       "input_shape": [
@@ -403,5 +495,5 @@
       "info_url": "/models/tflite_20261205T174655Z_suite/alphabet_mixed_voya_handgcn/model_info.json"
     }
   ],
-  "default_run": "tflite_20261207T094716Z_visign32_suite"
+  "default_run": "tflite_20261207T193642Z_visign32_suite"
 }

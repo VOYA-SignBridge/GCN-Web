@@ -1,0 +1,23 @@
+{
+  "preset": "visign32_voya_handgcn",
+  "architecture": "voya_handgcn",
+  "scope": "visign",
+  "split_mode": "sample",
+  "split_seed": 42,
+  "normalization_version": "hands126_v1",
+  "input_shape": [
+    1,
+    32,
+    126
+  ],
+  "input_dtype": "float32",
+  "output": "logits; apply softmax for display confidence",
+  "best_epoch": 53,
+  "test_accuracy": 0.668141592920354,
+  "test_macro_f1_supported": 0.5327933009751191,
+  "training_device": "GPU",
+  "tflite_sha256": "2b8dc9ae28158ed1c74421b0705ae3a90ed5480b3d758a5096e57b729a39707f",
+  "tflite_max_abs_logit_error": 1.1444091796875e-05,
+  "temporal_resampling": "native_frame_nearest_32_v1",
+  "hand_assignment": "voya_wrist_anchor_400ms_v1"
+}

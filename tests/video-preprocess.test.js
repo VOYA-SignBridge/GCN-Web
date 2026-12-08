@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { assignVideoHands, nearestResampleFrames, videoSampleTimes } from "../video-preprocess.js";
+import { assignVideoHands, createAnchoredHandAssigner, nearestResampleFrames, videoSampleTimes } from "../video-preprocess.js";
 
 test("video sampling spans one entire clip with 60 ordered timestamps", () => {
   const times = videoSampleTimes(2.4);
@@ -43,4 +43,27 @@ test("video hand slots accept MediaPipe Tasks result categories", () => {
   });
   assert.equal(assigned.left, left);
   assert.equal(assigned.right, right);
+});
+
+test("anchored ViSign32 slots keep one wrist when MediaPipe flips its label", () => {
+  const assign = createAnchoredHandAssigner();
+  const points = Array.from({ length: 21 }, () => ({ x: 0.3, y: 0.4, z: 0 }));
+  const frame = (label) => ({ landmarks: [points], handedness: [[{ categoryName: label, score: 0.9 }]] });
+  assert.equal(assign(frame("Right"), 0).left, points);
+  assert.equal(assign(frame("Left"), 80).left, points);
+  assert.equal(assign(frame("Left"), 600).right, points);
+});
+
+test("anchored ViSign32 slots pair two wrists and fall back when anchors conflict", () => {
+  const assign = createAnchoredHandAssigner();
+  const left = Array.from({ length: 21 }, () => ({ x: 0.2, y: 0.4, z: 0 }));
+  const right = Array.from({ length: 21 }, () => ({ x: 0.8, y: 0.4, z: 0 }));
+  const frame = (hands, labels) => ({ landmarks: hands,
+    handedness: labels.map((label) => [{ categoryName: label, score: 0.9 }]) });
+  const first = assign(frame([left, right], ["Right", "Left"]), 0);
+  assert.equal(first.left, left);
+  assert.equal(first.right, right);
+  const flipped = assign(frame([right, left], ["Right", "Left"]), 80);
+  assert.equal(flipped.left, left);
+  assert.equal(flipped.right, right);
 });
