@@ -6,20 +6,30 @@ Web tĩnh để thử các model TFLite bằng camera. MediaPipe trích xuất k
 
 - `index.html`, `app.js`, `app.css`, `preprocess.js`, `video-preprocess.js`, `video-upload.css`: giao diện và tiền xử lý.
 - `public/models/`: `catalog.json` và các bộ `model.tflite`, `labels.json`, `model_info.json`.
-- `public/vendor/`: MediaPipe Hands cho camera bảng chữ cái; `public/mediapipe-tasks/`: Hand Landmarker cho ViSign realtime và video upload; `public/litert-wasm/`: LiteRT Wasm.
+- `public/vendor/`: MediaPipe Hands cho bảng chữ cái; `public/mediapipe-tasks/`: Hand Landmarker và Pose Landmarker cho ViSign; `public/litert-wasm/`: LiteRT Wasm.
 - `.github/workflows/deploy.yml`: build và triển khai GitHub Pages từ nhánh `main`.
 
 `node_modules/` và `dist/` được bỏ qua bởi Git. Checkpoint, dataset và code huấn luyện không nằm trong repo web.
 
 ## Kết quả ViSign trên tập test
 
-Lượt ViSign **32 frame** hiện có trên web là `tflite_20261207T094716Z_visign32_suite`. Cả ba model được đánh giá bằng chính file **TFLite** trên cùng 226 clip test, sau khi trích xuất keypoint offline:
+Web giữ cả lượt ViSign **32 frame** cũ (`tflite_20261207T094716Z_visign32_suite`) và lượt mới dùng **neo cổ tay 400 ms** (`tflite_20261207T193642Z_visign32_suite`). Cả hai được đánh giá bằng file **TFLite** trên cùng 226 clip test, sau khi trích xuất keypoint offline:
 
-| Model 32 frame | Test accuracy | Test macro-F1 |
+| Model 32 frame | Bản cũ accuracy / macro-F1 | Bản neo tay accuracy / macro-F1 |
 | --- | ---: | ---: |
-| VOYA HandGCN | 64,60% | 47,21% |
-| HD-GCN | 77,88% | 62,19% |
-| CTR-GCN | 76,55% | 62,01% |
+| VOYA HandGCN | 64,60% / 47,21% | 66,81% / 53,28% |
+| HD-GCN | 77,88% / 62,19% | 77,43% / 62,69% |
+| CTR-GCN | 76,55% / 62,01% | 76,55% / 63,84% |
+
+Lượt **Pose8** (`pose8_20261208T051656Z`) giữ 42 điểm tay và thêm 8 điểm thân trên ở 32 mốc. Kết quả trên cùng 226 clip test:
+
+| Model | Test accuracy | Test macro-F1 |
+| --- | ---: | ---: |
+| VOYA HandGCN + Pose8 | 83,19% | 75,11% |
+| HD-GCN + Pose8 | **84,96%** | **76,33%** |
+| CTR-GCN + Pose8 | 82,30% | 72,79% |
+
+Các số này là đánh giá TensorFlow của checkpoint được xuất TFLite; sai khác logits TensorFlow–TFLite tối đa dưới `0,000006`. Pose8 dùng 1.644 clip train, còn số đo bản cũ lấy từ pipeline trước đó; chỉ xem chênh lệch như kết quả của **cả pipeline**, chưa quy hết cho riêng 8 điểm pose. Web trích Pose bằng cùng model Lite và chuẩn hóa vai như lúc train. Camera realtime vẫn có thể khác video offline về thời điểm lấy mẫu và tốc độ xử lý.
 
 Trên **1.646 clip train gốc**, nếu chỉ tính đúng khi top 1 **>85%** và trùng nhãn thật, kết quả là:
 
@@ -29,9 +39,9 @@ Trên **1.646 clip train gốc**, nếu chỉ tính đúng khi top 1 **>85%** v�
 | HD-GCN | 1.410/1.646 | 85,66% | 235 | 1 |
 | CTR-GCN | 1.370/1.646 | 83,23% | 276 | 0 |
 
-Clip bị ẩn cũng tính sai trong cột accuracy theo ngưỡng. Đây là điểm trên **train**, không dùng để ước lượng hiệu quả với video mới. Các model web ở trên được huấn luyện trước khi sửa 3 nhãn và loại 2 clip trong bản ViSign32 đã kiểm duyệt; bản mới chưa được huấn luyện hoặc đưa lên web.
+Clip bị ẩn cũng tính sai trong cột accuracy theo ngưỡng. Đây là điểm trên **train của lượt cũ**, không dùng để ước lượng hiệu quả với video mới. Lượt neo tay mới dùng bản ViSign32 đã kiểm duyệt, sửa 3 nhãn và loại 2 clip.
 
-Web chọn số frame theo `model_info.json`: với ViSign32, camera thu 30 frame thực rồi lấy đều thành 32; video tải lên được lấy 32 mốc trên toàn clip. Bản 60 frame vẫn dùng cách thu cũ. Camera ViSign và video upload dùng đúng model MediaPipe Tasks Hand Landmarker đã dùng khi trích xuất tập train và ánh xạ ảnh gốc vào khung 16:9. Camera bảng chữ cái giữ MediaPipe Hands cũ của VOYA. Cách chọn 30 frame realtime và cách trình duyệt giải mã video vẫn có thể khác clip huấn luyện.
+Web chọn số frame và cách gán tay theo `model_info.json`: với ViSign32, camera bắt đầu khi thấy tay, thu 30 mốc theo thời gian rồi lấy đều thành 32. Các mốc tạm không thấy tay được giữ dưới dạng tọa độ 0 như dữ liệu train; nếu dưới 18/32 mốc thấy tay, web báo thiếu dữ liệu và không dự đoán. Mục cửa sổ dữ liệu hiển thị FPS camera, FPS lấy mẫu, thời gian MediaPipe và số mốc thấy tay. Trong dữ liệu neo tay, 778/1.644 clip train và 107/226 clip test có mốc trống; phép lấy 30 rồi mở rộng thành 32 khớp chính xác 1.624/1.624 clip train và 224/224 clip test gốc dài 30 frame. Video tải lên được lấy 32 mốc trên toàn clip. Bản 60 frame vẫn dùng cách thu cũ. Camera ViSign và video upload dùng cùng model MediaPipe Tasks Hand Landmarker đã dùng khi trích xuất tập train và ánh xạ ảnh gốc vào khung 16:9. Camera bảng chữ cái giữ MediaPipe Hands cũ của VOYA. Cách chọn thời điểm bắt đầu thu 30 mốc realtime và cách trình duyệt giải mã video vẫn có thể khác clip huấn luyện.
 
 Model `tflite_20261205T221930Z_visign_voya_handgcn` nhận diện 99 từ. Trên 226 mẫu test: accuracy **69,03%**, macro-F1 **54,62%**. Theo từng hàng của ma trận nhầm lẫn, **37/99 từ đạt recall 100%** (mọi mẫu test của từ đó được dự đoán đúng):
 

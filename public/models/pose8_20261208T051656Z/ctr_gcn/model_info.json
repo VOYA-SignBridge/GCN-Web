@@ -1,0 +1,35 @@
+{
+  "preset": null,
+  "architecture": "ctr_gcn",
+  "scope": "visign",
+  "split_mode": "sample",
+  "split_seed": null,
+  "normalization_version": "hands126_v1+upper_body8_shoulder_relative_xy_visibility_v1",
+  "input_shape": [
+    1,
+    32,
+    150
+  ],
+  "input_dtype": "float32",
+  "output": null,
+  "best_epoch": 26,
+  "test_accuracy": 0.8230088495575221,
+  "test_macro_f1_supported": 0.7278659611992945,
+  "training_device": "GPU",
+  "tflite_sha256": "545b0ce3899c509e51aa1ccb8434e7e128f47d22913be0cdd191d1c359f7fc4a",
+  "tflite_max_abs_logit_error": 4.76837158203125e-06,
+  "pose_feature_version": "upper_body8_shoulder_relative_xy_visibility_v1",
+  "pose_joint_order": [
+    "left_shoulder",
+    "right_shoulder",
+    "left_elbow",
+    "right_elbow",
+    "left_wrist",
+    "right_wrist",
+    "left_hip",
+    "right_hip"
+  ],
+  "pose_model_sha256": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+  "temporal_resampling": "native_frame_nearest_32_v1",
+  "hand_assignment": "voya_wrist_anchor_400ms_v1"
+}

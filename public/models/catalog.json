@@ -59,6 +59,11 @@
       "id": "tflite_20261205T174655Z_suite",
       "title": "20261205T174655Z_suite",
       "scope": "alphabet"
+    },
+    {
+      "id": "pose8_20261208T051656Z",
+      "title": "pose8_20261208T051656Z",
+      "scope": "visign"
     }
   ],
   "models": [
@@ -76,6 +81,7 @@
         32,
         126
       ],
+      "pose_feature_version": null,
       "best_epoch": 53,
       "test_accuracy": 0.668141592920354,
       "test_macro_f1_supported": 0.5327933009751191,
@@ -100,6 +106,7 @@
         32,
         126
       ],
+      "pose_feature_version": null,
       "best_epoch": 39,
       "test_accuracy": 0.7743362831858407,
       "test_macro_f1_supported": 0.6269309254157739,
@@ -124,6 +131,7 @@
         32,
         126
       ],
+      "pose_feature_version": null,
       "best_epoch": 56,
       "test_accuracy": 0.7654867256637168,
       "test_macro_f1_supported": 0.6384078884078884,
@@ -148,6 +156,7 @@
         32,
         126
       ],
+      "pose_feature_version": null,
       "best_epoch": 47,
       "test_accuracy": 0.6460176991150443,
       "test_macro_f1_supported": 0.47214205547538884,
@@ -172,6 +181,7 @@
         32,
         126
       ],
+      "pose_feature_version": null,
       "best_epoch": 62,
       "test_accuracy": 0.7787610619469026,
       "test_macro_f1_supported": 0.6218993688690658,
@@ -196,6 +206,7 @@
         32,
         126
       ],
+      "pose_feature_version": null,
       "best_epoch": 44,
       "test_accuracy": 0.7654867256637168,
       "test_macro_f1_supported": 0.6201378868045535,
@@ -220,6 +231,7 @@
         60,
         126
       ],
+      "pose_feature_version": null,
       "best_epoch": 35,
       "test_accuracy": 0.7743362831858407,
       "test_macro_f1_supported": 0.6183581850248516,
@@ -244,6 +256,7 @@
         60,
         126
       ],
+      "pose_feature_version": null,
       "best_epoch": 38,
       "test_accuracy": 0.8053097345132744,
       "test_macro_f1_supported": 0.672590989257656,
@@ -268,6 +281,7 @@
         60,
         126
       ],
+      "pose_feature_version": null,
       "best_epoch": 37,
       "test_accuracy": 0.7366666666666667,
       "test_macro_f1_supported": 0.701499447264549,
@@ -292,6 +306,7 @@
         60,
         126
       ],
+      "pose_feature_version": null,
       "best_epoch": 36,
       "test_accuracy": 0.8466666666666667,
       "test_macro_f1_supported": 0.8345239820155018,
@@ -316,6 +331,7 @@
         60,
         126
       ],
+      "pose_feature_version": null,
       "best_epoch": 57,
       "test_accuracy": 0.8966666666666666,
       "test_macro_f1_supported": 0.8897836841521052,
@@ -340,6 +356,7 @@
         60,
         126
       ],
+      "pose_feature_version": null,
       "best_epoch": 63,
       "test_accuracy": 0.6902654867256637,
       "test_macro_f1_supported": 0.5462081128747795,
@@ -364,6 +381,7 @@
         60,
         126
       ],
+      "pose_feature_version": null,
       "best_epoch": 31,
       "test_accuracy": 0.79,
       "test_macro_f1_supported": 0.7649104620836124,
@@ -388,6 +406,7 @@
         60,
         126
       ],
+      "pose_feature_version": null,
       "best_epoch": 42,
       "test_accuracy": 0.8233333333333334,
       "test_macro_f1_supported": 0.8070644911574602,
@@ -412,6 +431,7 @@
         60,
         126
       ],
+      "pose_feature_version": null,
       "best_epoch": 55,
       "test_accuracy": 0.7433333333333333,
       "test_macro_f1_supported": 0.7050917188743671,
@@ -436,6 +456,7 @@
         60,
         126
       ],
+      "pose_feature_version": null,
       "best_epoch": 54,
       "test_accuracy": 0.969309462915601,
       "test_macro_f1_supported": 0.967849681843316,
@@ -460,6 +481,7 @@
         60,
         126
       ],
+      "pose_feature_version": null,
       "best_epoch": 45,
       "test_accuracy": 0.9667519181585678,
       "test_macro_f1_supported": 0.9650233988979158,
@@ -484,6 +506,7 @@
         60,
         126
       ],
+      "pose_feature_version": null,
       "best_epoch": 99,
       "test_accuracy": 0.9386189258312021,
       "test_macro_f1_supported": 0.9357037107535828,
@@ -493,7 +516,82 @@
       "model_url": "/models/tflite_20261205T174655Z_suite/alphabet_mixed_voya_handgcn/model.tflite",
       "labels_url": "/models/tflite_20261205T174655Z_suite/alphabet_mixed_voya_handgcn/labels.json",
       "info_url": "/models/tflite_20261205T174655Z_suite/alphabet_mixed_voya_handgcn/model_info.json"
+    },
+    {
+      "id": "pose8_20261208T051656Z/voya_handgcn",
+      "run_id": "pose8_20261208T051656Z",
+      "title": "voya_handgcn",
+      "scope": "visign",
+      "split_mode": "sample",
+      "hand_assignment": "voya_wrist_anchor_400ms_v1",
+      "classes": 99,
+      "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        32,
+        150
+      ],
+      "pose_feature_version": "upper_body8_shoulder_relative_xy_visibility_v1",
+      "best_epoch": 41,
+      "test_accuracy": 0.831858407079646,
+      "test_macro_f1_supported": 0.7511172329354148,
+      "sha256": "ac2f5194f4e0cd08195ff578e7186bc31ea1f5cf0e08551d2ad4ae55ff30bcc8",
+      "val_classes_with_support": null,
+      "test_classes_with_support": null,
+      "model_url": "/models/pose8_20261208T051656Z/voya_handgcn/model.tflite",
+      "labels_url": "/models/pose8_20261208T051656Z/voya_handgcn/labels.json",
+      "info_url": "/models/pose8_20261208T051656Z/voya_handgcn/model_info.json"
+    },
+    {
+      "id": "pose8_20261208T051656Z/hd_gcn",
+      "run_id": "pose8_20261208T051656Z",
+      "title": "hd_gcn",
+      "scope": "visign",
+      "split_mode": "sample",
+      "hand_assignment": "voya_wrist_anchor_400ms_v1",
+      "classes": 99,
+      "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        32,
+        150
+      ],
+      "pose_feature_version": "upper_body8_shoulder_relative_xy_visibility_v1",
+      "best_epoch": 42,
+      "test_accuracy": 0.8495575221238938,
+      "test_macro_f1_supported": 0.7632996632996633,
+      "sha256": "5aed388242a99cf9d7c0442c0ad30a4100aca6fa89fc035b2d9e68c200ecafe0",
+      "val_classes_with_support": null,
+      "test_classes_with_support": null,
+      "model_url": "/models/pose8_20261208T051656Z/hd_gcn/model.tflite",
+      "labels_url": "/models/pose8_20261208T051656Z/hd_gcn/labels.json",
+      "info_url": "/models/pose8_20261208T051656Z/hd_gcn/model_info.json"
+    },
+    {
+      "id": "pose8_20261208T051656Z/ctr_gcn",
+      "run_id": "pose8_20261208T051656Z",
+      "title": "ctr_gcn",
+      "scope": "visign",
+      "split_mode": "sample",
+      "hand_assignment": "voya_wrist_anchor_400ms_v1",
+      "classes": 99,
+      "feature_mode": "xyz",
+      "input_shape": [
+        1,
+        32,
+        150
+      ],
+      "pose_feature_version": "upper_body8_shoulder_relative_xy_visibility_v1",
+      "best_epoch": 26,
+      "test_accuracy": 0.8230088495575221,
+      "test_macro_f1_supported": 0.7278659611992945,
+      "sha256": "545b0ce3899c509e51aa1ccb8434e7e128f47d22913be0cdd191d1c359f7fc4a",
+      "val_classes_with_support": null,
+      "test_classes_with_support": null,
+      "model_url": "/models/pose8_20261208T051656Z/ctr_gcn/model.tflite",
+      "labels_url": "/models/pose8_20261208T051656Z/ctr_gcn/labels.json",
+      "info_url": "/models/pose8_20261208T051656Z/ctr_gcn/model_info.json"
     }
   ],
-  "default_run": "tflite_20261207T193642Z_visign32_suite"
+  "default_run": "pose8_20261208T051656Z"
 }

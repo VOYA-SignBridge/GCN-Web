@@ -4,6 +4,9 @@ import { loadLiteRt, loadAndCompile, Tensor } from "@litertjs/core";
 import { cameraCoverCrop, cameraFrameTransform, encodeCameraFrame, normalizeFrames } from "./preprocess.js";
 import { assignVideoHands, createAnchoredHandAssigner, nearestResampleFrames, videoSampleTimes } from "./video-preprocess.js";
 import { createTasksHandDetector } from "./hand-detector.js";
+import { createTasksPoseDetector } from "./pose-detector.js";
+import { encodePoseFrame, normalizePoseFrames, POSE_VERSION } from "./pose-preprocess.js";
+import { appendViSign32Observation, countViSign32Detected } from "./capture-window.js";
 
 const publicUrl = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, "")}`;
 const FRAME_COUNT = 60;
@@ -57,9 +60,11 @@ let activeModelId = null;
 let activeModelHash = null;
 let activeLabels = null;
 let activeInputFrames = FRAME_COUNT;
+let activeInputDim = 126;
 let activeHandAssignment = "per_frame_mediapipe_handedness";
 let modelLoadToken = 0;
 let hands = null;
+let poses = null;
 let cameraUsesTasks = false;
 let stream = null;
 let sourceWidth = 0;
@@ -68,8 +73,13 @@ let running = false;
 let sending = false;
 let predicting = false;
 let rafId = 0;
+let videoFrameCallbackId = 0;
+let videoFrameCallbackActive = false;
 let generation = 0;
 let lastFrameAt = 0;
+let recentCameraFrames = [];
+let recentFrameTimes = [];
+let recentDetectionMs = [];
 let lastPredictAt = 0;
 let noHandStreak = 0;
 let ambiguousHandStreak = 0;
@@ -132,6 +142,10 @@ function resetWindow({ preservePrediction = false } = {}) {
   wordPhase = "collecting";
   el("frameCount").textContent = `0 / ${captureFrameCount()}`;
   el("frameFill").style.width = "0%";
+  el("captureDiagnostics").textContent = "";
+  recentCameraFrames = [];
+  recentFrameTimes = [];
+  recentDetectionMs = [];
   if (!preservePrediction) clearPrediction();
 }
 
@@ -162,6 +176,33 @@ function captureFrameCount() {
     ? VISIGN_NATIVE_FRAME_COUNT : FRAME_COUNT;
 }
 
+function isViSign32() {
+  return selectedScope() === "visign" && selectedInputFrames() === 32;
+}
+
+function usesPose() { return activeInputDim === 150; }
+
+function preparedVector(sequence, count) {
+  return usesPose() ? normalizePoseFrames(sequence, count) : normalizeFrames(sequence, count);
+}
+
+function showCaptureDiagnostics() {
+  if (!isViSign32() || !running) return;
+  const detected = countViSign32Detected(frames);
+  const fpsOf = (times) => times.length > 1 && times.at(-1) > times[0]
+    ? ((times.length - 1) * 1000 / (times.at(-1) - times[0])).toFixed(1) : "—";
+  const firstCameraFrame = recentCameraFrames[0];
+  const lastCameraFrame = recentCameraFrames.at(-1);
+  const cameraFps = firstCameraFrame && lastCameraFrame && lastCameraFrame.time > firstCameraFrame.time
+    ? ((lastCameraFrame.presented - firstCameraFrame.presented) * 1000 /
+      (lastCameraFrame.time - firstCameraFrame.time)).toFixed(1) : "—";
+  const sampleFps = fpsOf(recentFrameTimes);
+  const detectionMs = recentDetectionMs.length
+    ? (recentDetectionMs.reduce((sum, value) => sum + value, 0) / recentDetectionMs.length).toFixed(0) : "—";
+  el("captureDiagnostics").textContent =
+    `Camera ${cameraFps} fps · lấy mẫu ${sampleFps} fps · MediaPipe ${detectionMs} ms/mốc · thấy tay ${detected}/${frames.length} mốc`;
+}
+
 function acceptsTwoHands() {
   return selectedScope() === "visign" || selectedScope() === "multivsl";
 }
@@ -178,7 +219,8 @@ function setModelMeta() {
   const testCoverage = model.test_classes_with_support == null ? "" : ` · test ${model.test_classes_with_support}/${model.classes} nhãn`;
   const checkpoint = Number.isInteger(model.best_epoch) ? `Checkpoint epoch ${model.best_epoch}` : "Checkpoint VOYA gốc";
   const assignment = model.hand_assignment === ANCHORED_HAND_ASSIGNMENT ? " · neo cổ tay 400 ms" : "";
-  el("modelMeta").textContent = `${checkpoint} · ${selectedInputFrames()} frame · ${model.classes} nhãn${assignment}${score}${valCoverage}${testCoverage}`;
+  const pose = model.input_shape?.[2] === 150 ? " · 8 điểm thân trên" : "";
+  el("modelMeta").textContent = `${checkpoint} · ${selectedInputFrames()} frame · ${model.classes} nhãn${assignment}${pose}${score}${valCoverage}${testCoverage}`;
   const scope = selectedScope();
   const split = scope === "visign" ? "ViSign · từ vựng · chia theo clip"
     : scope === "multivsl" ? "Multi-VSL · từ vựng"
@@ -187,7 +229,7 @@ function setModelMeta() {
   const coords = model.feature_mode === "xy" ? "x,y" : "x,y,z";
   el("datasetScope").textContent = `${split} · ${coords}`;
   el("captureGuidance").textContent = acceptsTwoHands()
-    ? `${selectedInputFrames() === 32 ? "Thu 30 frame camera, lấy đều thành 32 mốc. " : ""}Nhận một hoặc hai tay. Sau khi dự đoán, đưa tay ra khỏi khung hoặc bấm “Thử từ tiếp theo” để bắt đầu lượt mới.`
+    ? `${selectedInputFrames() === 32 ? "Thu 30 mốc theo thời gian, giữ mốc không thấy tay, lấy đều thành 32; cần thấy tay ít nhất 18/32 mốc. " : ""}Nhận một hoặc hai tay. Sau khi dự đoán, đưa tay ra khỏi khung hoặc bấm “Thử từ tiếp theo” để bắt đầu lượt mới.`
     : "Chỉ nhận một tay cho bảng chữ cái. Đổi tay hoặc mô hình sẽ thu lại 60 frame; khi thấy hai tay, hệ thống chờ bạn đưa một tay ra khỏi khung hình.";
   nextWordButton.hidden = !acceptsTwoHands();
   nextWordButton.disabled = !running;
@@ -223,6 +265,7 @@ async function loadSelectedModel() {
   activeModelHash = null;
   activeLabels = null;
   activeInputFrames = FRAME_COUNT;
+  activeInputDim = 126;
   activeHandAssignment = "per_frame_mediapipe_handedness";
   setStatus("Đang tải mô hình TFLite...");
   try {
@@ -234,14 +277,19 @@ async function loadSelectedModel() {
     if (!labelsResponse.ok || !infoResponse.ok) throw new Error("Không tải được nhãn hoặc cấu hình mô hình.");
     const [labels, info] = await Promise.all([labelsResponse.json(), infoResponse.json()]);
     const inputFrames = info.input_shape?.[1];
+    const inputDim = info.input_shape?.[2];
+    const poseModel = inputDim === 150;
     const handAssignment = info.hand_assignment || "per_frame_mediapipe_handedness";
     if (!Array.isArray(labels) || labels.length !== model.classes
-        || info.normalization_version !== "hands126_v1"
+        || info.normalization_version !== (poseModel ? `hands126_v1+${POSE_VERSION}` : "hands126_v1")
+        || (poseModel && (info.pose_feature_version !== POSE_VERSION || !Array.isArray(info.pose_joint_order) || info.pose_joint_order.length !== 8))
         || !["per_frame_mediapipe_handedness", ANCHORED_HAND_ASSIGNMENT].includes(handAssignment)
         || (handAssignment === ANCHORED_HAND_ASSIGNMENT && (inputFrames !== 32 || info.scope !== "visign"))
         || (model.hand_assignment && model.hand_assignment !== handAssignment)
         || ![32, 60].includes(inputFrames)
-        || JSON.stringify(info.input_shape) !== JSON.stringify([1, inputFrames, 126])
+        || ![126, 150].includes(inputDim)
+        || (poseModel && (inputFrames !== 32 || info.scope !== "visign" || handAssignment !== ANCHORED_HAND_ASSIGNMENT))
+        || JSON.stringify(info.input_shape) !== JSON.stringify([1, inputFrames, inputDim])
         || (inputFrames === 32 && (info.scope !== "visign"
           || info.temporal_resampling !== "native_frame_nearest_32_v1"))
         || (model.input_shape && JSON.stringify(model.input_shape) !== JSON.stringify(info.input_shape))) {
@@ -259,14 +307,19 @@ async function loadSelectedModel() {
     activeModelHash = model.sha256;
     activeLabels = labels;
     activeInputFrames = inputFrames;
+    activeInputDim = inputDim;
     activeHandAssignment = handAssignment;
+    if (running && cameraUsesTasks && Boolean(poses) !== poseModel) {
+      await stopCamera();
+      await startCamera();
+    }
     el("deviceName").textContent = "BROWSER · WASM";
     cameraButton.disabled = Boolean(uploadJob);
     uploadButton.disabled = Boolean(uploadJob) || !videoFile.files?.length;
     if (running) { generation++; resetWindow(); }
     setStatus(running ? "Đang nhận diện trực tiếp" : "Sẵn sàng bật camera", running);
     if (new URLSearchParams(window.location.search).has("selftest")) {
-      const logits = await inferLogits(compiled, new Float32Array(inputFrames * 126), inputFrames);
+      const logits = await inferLogits(compiled, new Float32Array(inputFrames * inputDim), inputFrames, inputDim);
       if (logits.length !== labels.length || !logits.every(Number.isFinite)) {
         throw new Error("TFLite self-test trả về logits không hợp lệ.");
       }
@@ -280,6 +333,7 @@ async function loadSelectedModel() {
       activeModelHash = null;
       activeLabels = null;
       activeInputFrames = FRAME_COUNT;
+      activeInputDim = 126;
       cameraButton.disabled = true;
       uploadButton.disabled = true;
       showError(`Không tải được TFLite: ${error.message || error}`);
@@ -490,9 +544,9 @@ function predictionsFromLogits(logits, labels = activeLabels) {
   return { label: top[0].label, confidence: top[0].confidence, top };
 }
 
-async function inferLogits(compiled, vector, frameCount = FRAME_COUNT) {
-  if (vector.length !== frameCount * 126) throw new Error("Số tọa độ không khớp model.");
-  const input = new Tensor(vector, [1, frameCount, 126]);
+async function inferLogits(compiled, vector, frameCount = FRAME_COUNT, inputDim = 126) {
+  if (vector.length !== frameCount * inputDim) throw new Error("Số tọa độ không khớp model.");
+  const input = new Tensor(vector, [1, frameCount, inputDim]);
   let outputs;
   try {
     outputs = await compiled.run(input);
@@ -515,7 +569,7 @@ async function requestPrediction() {
     const prepared = activeInputFrames === 32
       ? nearestResampleFrames(frames, activeInputFrames) : frames;
     const logits = await inferLogits(model,
-      normalizeFrames(prepared, activeInputFrames), activeInputFrames);
+      preparedVector(prepared, activeInputFrames), activeInputFrames, activeInputDim);
     const data = predictionsFromLogits(logits);
     if (running && requestGeneration === generation && selectedModel === modelSelect.value) {
       showTopPredictions(data.top);
@@ -627,6 +681,7 @@ async function analyzeUploadedVideo(file) {
   const handAssignment = activeHandAssignment;
   const anchoredAssigner = createAnchoredHandAssigner();
   let detector = null;
+  let poseDetector = null;
   uploadButton.disabled = true;
   cameraButton.disabled = true;
   clearError();
@@ -676,6 +731,7 @@ async function analyzeUploadedVideo(file) {
     el("cameraResolution").textContent = `${width} × ${height} → 16:9`;
     setStatus("Đang trích xuất keypoint từ video...", true);
     detector = await createTasksHandDetector(publicUrl("mediapipe-tasks/"));
+    if (usesPose()) poseDetector = await createTasksPoseDetector(publicUrl("mediapipe-tasks/"));
     let detected = 0;
     for (let index = 0; index < inputFrames; index++) {
       if (token !== uploadToken || modelId !== modelSelect.value) return;
@@ -684,7 +740,8 @@ async function analyzeUploadedVideo(file) {
       const assigned = handAssignment === ANCHORED_HAND_ASSIGNMENT
         ? anchoredAssigner(result, times[index] * 1000) : assignVideoHands(result);
       if (assigned.left || assigned.right) detected++;
-      frames.push(encodeCameraFrame(assigned, width, height));
+      const hand = encodeCameraFrame(assigned, width, height);
+      frames.push(poseDetector ? hand.concat(encodePoseFrame(poseDetector.detect(video), width, height)) : hand);
       drawLetterboxedHands(assigned, width, height);
       updateProgress(inputFrames);
       if (index % 5 === 4 || index === inputFrames - 1) {
@@ -694,7 +751,7 @@ async function analyzeUploadedVideo(file) {
     if (token !== uploadToken || modelId !== modelSelect.value) return;
     if (detected === 0) throw new Error("MediaPipe không tìm thấy tay trong video.");
     setStatus("Đang chạy TFLite trên video...", true);
-    const logits = await inferLogits(model, normalizeFrames(frames, inputFrames), inputFrames);
+    const logits = await inferLogits(model, preparedVector(frames, inputFrames), inputFrames, activeInputDim);
     if (token !== uploadToken || modelId !== modelSelect.value) return;
     const prediction = predictionsFromLogits(logits, labels);
     showTopPredictions(prediction.top);
@@ -716,6 +773,9 @@ async function analyzeUploadedVideo(file) {
     if (detector) {
       try { await detector.close(); } catch { /* Ignore cleanup errors. */ }
     }
+    if (poseDetector) {
+      try { await poseDetector.close(); } catch { /* Ignore cleanup errors. */ }
+    }
     if (token === uploadToken) {
       uploadButton.disabled = !activeModel || !videoFile.files?.length;
       cameraButton.disabled = !activeModel;
@@ -723,7 +783,7 @@ async function analyzeUploadedVideo(file) {
   }
 }
 
-function onResults(results) {
+function onResults(results, poseResults = null) {
   if (!running) return;
   syncCameraGeometry();
   if (cameraUsesTasks) drawTaskCameraFrame();
@@ -737,6 +797,47 @@ function onResults(results) {
   const validHands = detected
     .filter((points) => points?.length === 21);
   const hasHand = validHands.length > 0;
+  if (isViSign32()) {
+    if (assigned.left || assigned.right) {
+      drawLetterboxedHands(assigned, sourceWidth, sourceHeight, false);
+      noHandStreak = 0;
+    } else {
+      noHandStreak++;
+      if (hasHand) drawLetterboxedHands({ left: validHands[0] }, sourceWidth, sourceHeight, false);
+    }
+    if (wordPhase === "awaiting-clear") {
+      if (noHandStreak >= NO_HAND_RESET_FRAMES && !predicting) readyForNextWord();
+      return;
+    }
+    if (wordPhase === "ready" && !(assigned.left || assigned.right)) return;
+    if (wordPhase === "ready") {
+      clearPrediction();
+      wordPhase = "collecting";
+    }
+    const pose = poses ? encodePoseFrame(poseResults, sourceWidth, sourceHeight) : null;
+    if (!appendViSign32Observation(frames, assigned, sourceWidth, sourceHeight, VISIGN_NATIVE_FRAME_COUNT, pose)) {
+      if (!hasHand) setStatus("Đang tìm bàn tay...", true);
+      return;
+    }
+    updateProgress();
+    showCaptureDiagnostics();
+    if (frames.length < VISIGN_NATIVE_FRAME_COUNT) {
+      setStatus(`Đang thu dữ liệu: ${frames.length}/${VISIGN_NATIVE_FRAME_COUNT} mốc`, true);
+      return;
+    }
+    wordPhase = "awaiting-clear";
+    const prepared = nearestResampleFrames(frames, 32);
+    const detectedCount = countViSign32Detected(prepared);
+    if (detectedCount < 18) {
+      clearPrediction("Quá ít mốc thấy tay để nhận diện từ này.");
+      setStatus(`Thấy tay ${detectedCount}/32 mốc; cần ít nhất 18. Đưa tay ra hoặc bấm “Thử từ tiếp theo”.`, true);
+      if (noHandStreak >= NO_HAND_RESET_FRAMES) readyForNextWord();
+      return;
+    }
+    setStatus("Đang suy luận từ vựng...", true);
+    void requestPrediction();
+    return;
+  }
   if (!hasHand) {
     if (acceptsTwoHands() && wordPhase === "ready") return;
     ambiguousHandStreak = 0;
@@ -823,14 +924,29 @@ function onResults(results) {
   }
 }
 
-async function cameraLoop(timestamp) {
+function scheduleCameraFrame() {
+  if (!running) return;
+  if (isViSign32() && typeof video.requestVideoFrameCallback === "function") {
+    videoFrameCallbackActive = true;
+    videoFrameCallbackId = video.requestVideoFrameCallback(cameraLoop);
+  } else {
+    videoFrameCallbackActive = false;
+    rafId = requestAnimationFrame(cameraLoop);
+  }
+}
+
+async function cameraLoop(timestamp, frameMetadata) {
   if (!running) return;
   if (cameraUsesTasks !== usesTaskLandmarks()) {
     await stopCamera();
     setStatus("Tiền xử lý camera đã đổi; bật lại camera cho mô hình mới.");
     return;
   }
-  rafId = requestAnimationFrame(cameraLoop);
+  scheduleCameraFrame();
+  if (frameMetadata && isViSign32()) {
+    recentCameraFrames.push({ time: timestamp, presented: frameMetadata.presentedFrames });
+    if (recentCameraFrames.length > 60) recentCameraFrames.shift();
+  }
   const frameInterval = selectedScope() === "visign" ? VISIGN_FRAME_INTERVAL_MS : FRAME_INTERVAL_MS;
   if (sending || timestamp - lastFrameAt < frameInterval || video.readyState < 2) return;
   lastFrameAt = timestamp;
@@ -840,7 +956,17 @@ async function cameraLoop(timestamp) {
     if (cameraUsesTasks) {
       // Detection and display share this exact native frame, avoiding overlay lag.
       cameraFrameContext.drawImage(video, 0, 0, sourceWidth, sourceHeight);
-      onResults(hands.detect(cameraFrame));
+      const start = performance.now();
+      const results = hands.detect(cameraFrame);
+      const poseResults = poses ? poses.detect(cameraFrame) : null;
+      const done = performance.now();
+      if (isViSign32()) {
+        recentFrameTimes.push(timestamp);
+        recentDetectionMs.push(done - start);
+        if (recentFrameTimes.length > 30) recentFrameTimes.shift();
+        if (recentDetectionMs.length > 30) recentDetectionMs.shift();
+      }
+      onResults(results, poseResults);
     } else {
       // Preserve the VOYA alphabet camera's centered 16:9 cover crop.
       const crop = cameraCoverCrop(sourceWidth, sourceHeight,
@@ -910,6 +1036,7 @@ async function startCamera() {
     setStatus("Đang khởi tạo MediaPipe...");
     if (useTasks) {
       hands = await createTasksHandDetector(publicUrl("mediapipe-tasks/"));
+      if (usesPose()) poses = await createTasksPoseDetector(publicUrl("mediapipe-tasks/"));
     } else {
       hands = new window.Hands({ locateFile: (file) => publicUrl(`vendor/${file}`) });
       hands.setOptions({ maxNumHands: 2, modelComplexity: 1, refineLandmarks: true,
@@ -923,11 +1050,12 @@ async function startCamera() {
     running = true;
     generation++;
     resetWindow();
+    lastFrameAt = 0;
     nextWordButton.disabled = !acceptsTwoHands();
     el("cameraPlaceholder").hidden = true;
     cameraButton.textContent = "Tắt camera";
     setStatus("Đang tìm bàn tay...", true);
-    rafId = requestAnimationFrame(cameraLoop);
+    scheduleCameraFrame();
   } catch (error) {
     showError(`Không bật được camera: ${error.message || error}. Hãy cho phép camera trong trình duyệt.`);
     await stopCamera();
@@ -940,6 +1068,10 @@ async function stopCamera() {
   running = false;
   generation++;
   cancelAnimationFrame(rafId);
+  if (videoFrameCallbackActive && typeof video.cancelVideoFrameCallback === "function") {
+    video.cancelVideoFrameCallback(videoFrameCallbackId);
+  }
+  videoFrameCallbackActive = false;
   if (stream) stream.getTracks().forEach((track) => track.stop());
   stream = null;
   sourceWidth = 0;
@@ -950,6 +1082,10 @@ async function stopCamera() {
     try { await hands.close(); } catch { /* send may still be ending */ }
   }
   hands = null;
+  if (poses) {
+    try { await poses.close(); } catch { /* Ignore cleanup errors. */ }
+  }
+  poses = null;
   cameraUsesTasks = false;
   video.parentElement.classList.remove("native-letterbox");
   context.clearRect(0, 0, canvas.width, canvas.height);
