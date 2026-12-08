@@ -7,6 +7,7 @@
     <title>VOYA Lab · Kiểm thử mô hình</title>
     <link rel="stylesheet" href="./app.css" />
     <link rel="stylesheet" href="./video-upload.css" />
+    <link rel="stylesheet" href="./guide.css" />
     <script src="./vendor/hands.js" defer></script>
     <script type="module" src="./app.js"></script>
   </head>
@@ -23,12 +24,24 @@
           <div class="intro-stat"><span>32 / 60</span><small>frame / cửa sổ suy luận</small></div>
         </div>
 
-        <div class="workspace">
+        <nav class="view-tabs" role="tablist" aria-label="Chế độ sử dụng">
+          <button id="cameraTab" class="view-tab active" role="tab" aria-controls="cameraView" type="button" aria-selected="true">Camera</button>
+          <button id="guideTab" class="view-tab" role="tab" aria-controls="guideView" type="button" aria-selected="false">Hướng dẫn</button>
+        </nav>
+
+        <section id="guideView" class="guide-view" role="tabpanel" aria-labelledby="guideTab" hidden>
+          <div class="guide-intro"><div><span class="section-kicker">HƯỚNG DẪN KÝ HIỆU</span><h2>Chọn nhãn để luyện tập</h2><p>Mẫu khung xương lấy từ clip train được model đang chọn dự đoán đúng với điểm softmax top 1 cao nhất. Chọn nhãn để xem mẫu đè lên camera và thực hiện theo.</p></div><input id="guideSearch" type="search" placeholder="Tìm nhãn..." aria-label="Tìm nhãn hướng dẫn" /></div>
+          <p id="guideStatus" class="guide-status" role="status">Chọn model để xem các nhãn.</p>
+          <div id="guideClasses" class="guide-classes"></div>
+        </section>
+
+        <div id="cameraView" class="workspace" role="tabpanel" aria-labelledby="cameraTab">
           <section class="camera-card" aria-label="Camera và khung xương tay, thân trên">
             <div class="card-head"><div><span class="section-kicker">HÌNH ẢNH · <span id="cameraResolution">—</span></span><h2 id="sourceTitle">Góc nhìn trực tiếp</h2></div><span id="cameraPill" class="pill">Chưa bật</span></div>
             <div class="camera-stage">
               <video id="camera" autoplay muted playsinline></video>
               <canvas id="skeleton"></canvas>
+              <div id="guideControls" class="guide-controls" hidden><span id="guideActiveLabel">Khung xương mẫu</span><button id="hideGuideButton" type="button">Tắt hướng dẫn</button></div>
               <div id="cameraPlaceholder" class="camera-placeholder"><div class="camera-icon"><span></span></div><strong>Camera đang tắt</strong><p>Nhấn “Bật camera” để bắt đầu thử mô hình.</p></div>
               <div id="predictionOverlay" class="prediction-overlay" hidden><span>NHẬN DIỆN</span><strong id="overlayLabel">—</strong><small id="overlayConfidence">—</small></div>
               <div class="corner corner-tl"></div><div class="corner corner-tr"></div><div class="corner corner-bl"></div><div class="corner corner-br"></div>
@@ -42,7 +55,7 @@
             <section class="panel-card progress-card"><div class="progress-heading"><span class="section-kicker">CỬA SỔ DỮ LIỆU</span><strong id="frameCount">0 / 60</strong></div><div class="progress-track"><div id="frameFill"></div></div><p id="captureGuidance">Chỉ nhận một tay cho bảng chữ cái. Đổi tay hoặc mô hình sẽ thu lại 60 frame; khi thấy hai tay, hệ thống chờ bạn đưa một tay ra khỏi khung hình.</p><p id="captureDiagnostics" aria-live="off"></p><button id="nextWordButton" class="primary-button" type="button" style="margin-top:16px" hidden>Thử từ tiếp theo</button></section>
           </aside>
         </div>
-        <section class="upload-card" aria-label="Thử nhận diện từ video">
+        <section id="uploadPanel" class="upload-card" aria-label="Thử nhận diện từ video">
           <div><span class="section-kicker">THỬ BẰNG VIDEO</span><h2>Tải một video ký hiệu</h2><p>Chọn video chứa một từ. Web lấy 32 hoặc 60 mốc theo model đang chọn, giữ trọn khung hình và chạy TFLite trên thiết bị. Video ViSign dùng codec mp4v sẽ được tự chuyển sang H.264 ngay trên thiết bị nếu trình duyệt không đọc được.</p></div>
           <div class="upload-controls"><input id="videoFile" type="file" accept="video/*" aria-label="Chọn video ký hiệu" /><button id="uploadButton" class="primary-button" type="button" disabled>Phân tích video</button></div>
           <p id="uploadStatus" class="upload-status" role="status">Chọn model và một file video để bắt đầu.</p>

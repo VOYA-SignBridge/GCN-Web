@@ -7,6 +7,7 @@ import { createTasksHandDetector } from "./hand-detector.js";
 import { createTasksPoseDetector } from "./pose-detector.js";
 import { encodePoseFrame, normalizePoseFrames, poseOverlayPoints, POSE_VERSION } from "./pose-preprocess.js";
 import { appendViSign32Observation, countViSign32Detected } from "./capture-window.js";
+import { guideFrameAt } from "./guide.js";
 
 const publicUrl = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, "")}`;
 const FRAME_COUNT = 60;
@@ -48,6 +49,10 @@ const cameraButton = el("cameraButton");
 const nextWordButton = el("nextWordButton");
 const videoFile = el("videoFile");
 const uploadButton = el("uploadButton");
+const cameraTab = el("cameraTab");
+const guideTab = el("guideTab");
+const guideSearch = el("guideSearch");
+const hideGuideButton = el("hideGuideButton");
 
 let models = [];
 let runs = [];
@@ -94,6 +99,121 @@ let uploadToken = 0;
 let uploadJob = null;
 let uploadedUrl = null;
 let uploadAbortController = null;
+let currentView = "camera";
+let guideCatalog = null;
+let guideClip = null;
+let guideStartedAt = 0;
+let guideLoadToken = 0;
+const guideCache = new Map();
+let guideCameraStop = Promise.resolve();
+
+function stopGuide() {
+  guideClip = null;
+  el("guideControls").hidden = true;
+}
+
+function switchView(view) {
+  currentView = view;
+  const isGuide = view === "guide";
+  cameraTab.classList.toggle("active", !isGuide);
+  guideTab.classList.toggle("active", isGuide);
+  cameraTab.setAttribute("aria-selected", String(!isGuide));
+  guideTab.setAttribute("aria-selected", String(isGuide));
+  el("cameraView").hidden = isGuide;
+  el("uploadPanel").hidden = isGuide;
+  el("guideView").hidden = !isGuide;
+  if (isGuide) {
+    stopGuide();
+    if (running) guideCameraStop = stopCamera();
+    if (uploadJob) cancelUpload();
+    void loadGuides();
+  }
+}
+
+function renderGuideClasses() {
+  const labels = activeLabels || [];
+  const filter = guideSearch.value.trim().toLocaleLowerCase("vi");
+  const grid = el("guideClasses");
+  grid.replaceChildren();
+  labels.forEach((label, index) => {
+    const name = label.label_original;
+    if (!name.toLocaleLowerCase("vi").includes(filter)) return;
+    const sample = guideCatalog?.samples?.[index];
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "guide-class";
+    button.disabled = !sample;
+    const title = document.createElement("strong");
+    title.textContent = name;
+    const detail = document.createElement("small");
+    detail.textContent = sample
+      ? `Mẫu đúng · softmax ${(sample.top1_confidence * 100).toFixed(1)}%`
+      : guideCatalog ? "Chưa có clip train dự đoán đúng" : "Chưa có mẫu cho model này";
+    button.append(title, detail);
+    if (sample) button.addEventListener("click", () => void chooseGuide(index));
+    grid.append(button);
+  });
+}
+
+async function loadGuides() {
+  const model = models.find((item) => item.id === modelSelect.value);
+  const token = ++guideLoadToken;
+  guideCatalog = null;
+  renderGuideClasses();
+  if (!model || !activeLabels) {
+    el("guideStatus").textContent = "Đang tải model và danh sách nhãn...";
+    return;
+  }
+  if (model.scope === "alphabet") {
+    el("guideStatus").textContent = "Model bảng chữ cái chưa có video train gốc để tạo khung xương hướng dẫn. Các nhãn vẫn được liệt kê bên dưới.";
+    return;
+  }
+  el("guideStatus").textContent = `Đang tìm mẫu hướng dẫn cho ${model.title}...`;
+  const key = `${model.id}:${model.sha256}`;
+  try {
+    let data = guideCache.get(key);
+    if (!data) {
+      const response = await fetch(publicUrl(`guides/${model.id}/guides.json`), { cache: "no-store" });
+      if (!response.ok) throw new Error(`Chưa có mẫu hướng dẫn cho model này (${response.status}).`);
+      data = await response.json();
+      if (data.schema_version !== 1 || data.model_id !== model.id ||
+          data.model_sha256 !== model.sha256 ||
+          data.frame_count !== model.input_shape?.[1] ||
+          data.coordinate_space !== "letterboxed_16x9_normalized_xy" ||
+          !Array.isArray(data.samples) || data.samples.length !== activeLabels.length ||
+          !Array.isArray(data.labels) || data.labels.length !== activeLabels.length ||
+          data.labels.some((name, index) => name !== activeLabels[index].label_original)) {
+        throw new Error("Mẫu hướng dẫn không khớp model hoặc nhãn hiện tại.");
+      }
+      guideCache.set(key, data);
+    }
+    if (token !== guideLoadToken || modelSelect.value !== model.id) return;
+    guideCatalog = data;
+    const available = data.samples.filter(Boolean).length;
+    el("guideStatus").textContent = `${model.title} · ${available}/${activeLabels.length} nhãn có clip train được dự đoán đúng. Chọn nhãn để mở camera.`;
+    renderGuideClasses();
+  } catch (error) {
+    if (token !== guideLoadToken || modelSelect.value !== model.id) return;
+    el("guideStatus").textContent = error.message || String(error);
+    renderGuideClasses();
+  }
+}
+
+async function chooseGuide(index) {
+  const model = models.find((item) => item.id === modelSelect.value);
+  const sample = guideCatalog?.samples?.[index];
+  if (!model || !sample || !Array.isArray(sample.frames) || !sample.frames.length) return;
+  guideClip = sample;
+  guideStartedAt = performance.now();
+  el("guideActiveLabel").textContent = `Khung hồng: ${sample.label}`;
+  el("guideControls").hidden = false;
+  switchView("camera");
+  el("cameraView").scrollIntoView({ behavior: "smooth", block: "start" });
+  await guideCameraStop;
+  if (uploadJob) await uploadJob;
+  if (uploadedUrl) releaseUploadedVideo();
+  if (!running) await startCamera();
+}
 
 function showError(message) {
   const box = el("errorMessage");
@@ -244,6 +364,7 @@ function selectRun(runId, preferredModel = null, preserveWindow = false) {
   }
   modelSelect.disabled = available.length === 0;
   if (!preserveWindow || modelSelect.value !== previousModel) {
+    stopGuide();
     cancelUpload();
     generation++;
     resetWindow();
@@ -309,6 +430,7 @@ async function loadSelectedModel() {
     activeInputFrames = inputFrames;
     activeInputDim = inputDim;
     activeHandAssignment = handAssignment;
+    if (currentView === "guide") void loadGuides();
     if (running && cameraUsesTasks && Boolean(poses) !== poseModel) {
       await stopCamera();
       await startCamera();
@@ -520,6 +642,53 @@ function drawPose(result, width, height) {
   context.restore();
 }
 
+function drawGuideOverlay() {
+  if (!guideClip) return;
+  const frame = guideFrameAt(guideClip, performance.now() - guideStartedAt);
+  if (!frame) return;
+  const position = (point) => Array.isArray(point) && point.length === 2 &&
+    point.every((value) => Number.isFinite(value) && value >= 0 && value <= 1)
+    ? [point[0] * canvas.width, point[1] * canvas.height] : null;
+  const line = (a, b) => {
+    const start = position(a), end = position(b);
+    if (!start || !end) return;
+    context.beginPath();
+    context.moveTo(...start);
+    context.lineTo(...end);
+    context.stroke();
+  };
+  const dot = (point) => {
+    const xy = position(point);
+    if (!xy) return;
+    context.beginPath();
+    context.arc(...xy, Math.max(4, canvas.width / 180), 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+  };
+  context.save();
+  context.globalAlpha = 0.9;
+  context.strokeStyle = "#ff72d6";
+  context.fillStyle = "#ffe2f7";
+  context.lineWidth = Math.max(2, canvas.width / 250);
+  context.setLineDash([7, 5]);
+  context.lineCap = "round";
+  for (const hand of frame.hands || []) {
+    if (!Array.isArray(hand) || hand.length !== 21) continue;
+    for (const chain of HAND_CHAINS) {
+      for (let index = 1; index < chain.length; index++) line(hand[chain[index - 1]], hand[chain[index]]);
+    }
+    for (const point of hand) dot(point);
+  }
+  const pose = frame.pose || [];
+  if (pose.length === 8) {
+    for (const [from, to] of [[0, 1], [0, 2], [2, 4], [1, 3], [3, 5], [0, 6], [1, 7], [6, 7]]) {
+      line(pose[from], pose[to]);
+    }
+    for (const point of pose) dot(point);
+  }
+  context.restore();
+}
+
 function showPrimaryPrediction(data) {
   const confidence = Math.max(0, Math.min(1, data.confidence));
   const percent = `${(confidence * 100).toFixed(1)}%`;
@@ -698,6 +867,7 @@ function drawTaskCameraFrame() {
 }
 
 async function analyzeUploadedVideo(file) {
+  stopGuide();
   const token = ++uploadToken;
   const abortController = new AbortController();
   uploadAbortController = abortController;
@@ -828,6 +998,7 @@ function onResults(results, poseResults = null) {
     .filter((points) => points?.length === 21);
   const hasHand = validHands.length > 0;
   if (poses && poseResults) drawPose(poseResults, sourceWidth, sourceHeight);
+  drawGuideOverlay();
   if (isViSign32()) {
     if (assigned.left || assigned.right) {
       drawLetterboxedHands(assigned, sourceWidth, sourceHeight, false);
@@ -1129,12 +1300,17 @@ async function stopCamera() {
 
 runSelect.addEventListener("change", () => selectRun(runSelect.value));
 modelSelect.addEventListener("change", () => {
+  stopGuide();
   cancelUpload();
   generation++;
   resetWindow();
   setModelMeta();
   void loadSelectedModel();
 });
+cameraTab.addEventListener("click", () => switchView("camera"));
+guideTab.addEventListener("click", () => switchView("guide"));
+guideSearch.addEventListener("input", renderGuideClasses);
+hideGuideButton.addEventListener("click", stopGuide);
 cameraButton.addEventListener("click", () => {
   if (running) void stopCamera();
   else void startCamera();

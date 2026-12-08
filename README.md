@@ -4,8 +4,9 @@ Web tĩnh để thử các model TFLite bằng camera. MediaPipe trích xuất k
 
 ## Cấu trúc
 
-- `index.html`, `app.js`, `app.css`, `preprocess.js`, `video-preprocess.js`, `video-upload.css`: giao diện và tiền xử lý.
+- `index.html`, `app.js`, `app.css`, `guide.js`, `guide.css`, `preprocess.js`, `video-preprocess.js`, `video-upload.css`: giao diện và tiền xử lý.
 - `public/models/`: `catalog.json` và các bộ `model.tflite`, `labels.json`, `model_info.json`.
+- `public/guides/`: khung xương mẫu cho tab Hướng dẫn, theo từng phiên bản model.
 - `public/vendor/`: MediaPipe Hands cho bảng chữ cái; `public/mediapipe-tasks/`: Hand Landmarker và Pose Landmarker cho ViSign; `public/litert-wasm/`: LiteRT Wasm.
 - `.github/workflows/deploy.yml`: build và triển khai GitHub Pages từ nhánh `main`.
 
@@ -65,6 +66,10 @@ Mở `http://127.0.0.1:8768`. Chế độ `?selftest=1` thử một lượt suy 
 
 Để thử một video chứa một từ, chọn model rồi chọn file ở mục **Thử bằng video** và bấm **Phân tích video**. Trình duyệt lấy 32 hoặc 60 mốc theo model trên toàn clip, nhận diện tối đa hai tay và hiển thị top 3. Video không rời thiết bị. Video upload dùng cùng file `hand_landmarker.task` như bước tạo tập train; số liệu test trong `metrics.json` được tính trên keypoint offline và không bao gồm sai khác do trình duyệt giải mã video.
 
+Tab **Hướng dẫn** liệt kê các nhãn của model đang chọn. Chọn một nhãn để mở camera với khung xương mẫu màu hồng chuyển động đè lên hình; khung xương và dự đoán của người dùng vẫn chạy bình thường. Bấm **Tắt hướng dẫn** để bỏ mẫu. Với model ViSign, mỗi mẫu lấy từ clip train được chính model đó dự đoán đúng với điểm softmax top 1 cao nhất. Nhãn chưa có clip train dự đoán đúng sẽ không chọn được. Các model bảng chữ cái cũ chưa có video nguồn tương ứng để xuất mẫu theo cách này.
+
 Một số file `.mp4` của ViSign dùng codec `mp4v` mà trình duyệt không giải mã được. Web sẽ tự tải FFmpeg WebAssembly (~32 MB) khi gặp file như vậy, chuyển sang H.264 ngay trên thiết bị, rồi tiếp tục nhận diện. Điện thoại có thể mất thêm thời gian hoặc không đủ bộ nhớ cho video lớn; giới hạn tự chuyển là 128 MB.
 
 Sau khi train model mới trong thư mục Lab bên cạnh, chạy `python sync_tflite_web.py` từ `Lab/CTR-GCN` để cập nhật `public/models/`, rồi commit các file model mới vào repo web.
+
+Để tạo lại mẫu hướng dẫn từ các clip train hiện có, chạy `python export_pose8_guides.py` và `python export_visign_guides.py` trong `Lab/CTR-GCN`. Script kiểm tra manifest, nhãn và SHA-256 của model trước khi ghi `public/guides/`.
