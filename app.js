@@ -8,6 +8,7 @@ import { createTasksPoseDetector } from "./pose-detector.js";
 import { encodePoseFrame, normalizePoseFrames, poseOverlayPoints, POSE_VERSION } from "./pose-preprocess.js";
 import { appendViSign32Observation, countViSign32Detected } from "./capture-window.js";
 import { guideFrameAt } from "./guide.js";
+import { createSentenceComposer } from "./sentence.js";
 
 const publicUrl = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, "")}`;
 const FRAME_COUNT = 60;
@@ -53,6 +54,9 @@ const cameraTab = el("cameraTab");
 const guideTab = el("guideTab");
 const guideSearch = el("guideSearch");
 const hideGuideButton = el("hideGuideButton");
+const sentenceToggle = el("sentenceToggle");
+const clearSentenceButton = el("clearSentenceButton");
+const sentenceComposer = createSentenceComposer(DISPLAY_CONFIDENCE_THRESHOLD);
 
 let models = [];
 let runs = [];
@@ -120,6 +124,7 @@ function switchView(view) {
   cameraTab.setAttribute("aria-selected", String(!isGuide));
   guideTab.setAttribute("aria-selected", String(isGuide));
   el("cameraView").hidden = isGuide;
+  el("sentencePanel").hidden = isGuide;
   el("uploadPanel").hidden = isGuide;
   el("guideView").hidden = !isGuide;
   if (isGuide) {
@@ -215,6 +220,41 @@ async function chooseGuide(index) {
   if (!running) await startCamera();
 }
 
+function renderSentence() {
+  const words = sentenceComposer.words;
+  const container = el("sentenceWords");
+  if (!words.length) {
+    const empty = document.createElement("p");
+    empty.className = "sentence-empty";
+    empty.textContent = "Các từ được nhận diện sẽ xuất hiện ở đây.";
+    container.replaceChildren(empty);
+  } else {
+    container.replaceChildren(...words.map((word, index) => {
+      const card = document.createElement("div");
+      card.className = "sentence-word";
+      card.setAttribute("role", "listitem");
+      const label = document.createElement("span");
+      label.textContent = word.label;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "sentence-remove";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", `Xóa từ ${word.label} ở vị trí ${index + 1}`);
+      remove.addEventListener("click", () => {
+        sentenceComposer.remove(word.id);
+        renderSentence();
+      });
+      card.append(label, remove);
+      return card;
+    }));
+  }
+  el("sentenceCount").textContent = `${words.length} từ`;
+  clearSentenceButton.disabled = words.length === 0;
+  el("sentenceHint").textContent = sentenceComposer.enabled
+    ? "Đang ghép từ camera realtime: mỗi lượt chỉ thêm một nhãn top 1 trên 85%. Đưa tay ra khỏi khung để bắt đầu lượt tiếp theo."
+    : "Đã tắt ghép câu; các từ hiện có được giữ lại. Bật lại để tiếp tục thêm từ từ camera realtime.";
+}
+
 function showError(message) {
   const box = el("errorMessage");
   box.textContent = message;
@@ -250,6 +290,7 @@ function clearPrediction(message = "Đưa tay vào camera để xem kết quả.
 }
 
 function resetWindow({ preservePrediction = false } = {}) {
+  sentenceComposer.nextGesture();
   frames = [];
   anchors = {};
   cameraAnchoredAssigner = createAnchoredHandAssigner();
@@ -771,6 +812,7 @@ async function requestPrediction() {
       showTopPredictions(data.top);
       if (Number.isFinite(data.confidence) && data.confidence > DISPLAY_CONFIDENCE_THRESHOLD) {
         showPrimaryPrediction(data);
+        if (sentenceComposer.acceptPrediction(data)) renderSentence();
         setStatus(acceptsTwoHands() ? "Đã dự đoán; đưa tay ra khỏi khung để thử từ mới" : "Đang nhận diện trực tiếp", true);
       } else {
         clearPrimaryPrediction();
@@ -1049,6 +1091,7 @@ function onResults(results, poseResults = null) {
       return;
     }
     if (noHandStreak === NO_HAND_RESET_FRAMES) {
+      sentenceComposer.nextGesture();
       generation++;
       frames = [];
       lastPredictAt = 0;
@@ -1311,6 +1354,14 @@ cameraTab.addEventListener("click", () => switchView("camera"));
 guideTab.addEventListener("click", () => switchView("guide"));
 guideSearch.addEventListener("input", renderGuideClasses);
 hideGuideButton.addEventListener("click", stopGuide);
+sentenceToggle.addEventListener("change", () => {
+  sentenceComposer.setEnabled(sentenceToggle.checked);
+  renderSentence();
+});
+clearSentenceButton.addEventListener("click", () => {
+  sentenceComposer.clear();
+  renderSentence();
+});
 cameraButton.addEventListener("click", () => {
   if (running) void stopCamera();
   else void startCamera();
@@ -1342,6 +1393,7 @@ window.addEventListener("pagehide", () => {
 });
 cameraButton.disabled = true;
 uploadButton.disabled = true;
+renderSentence();
 if (typeof window.Hands !== "function") {
   showError("MediaPipe Hands chưa tải được từ gói VOYA. Kiểm tra đường dẫn /vendor/hands.js.");
 }
